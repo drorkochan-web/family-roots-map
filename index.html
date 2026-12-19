@@ -51,6 +51,11 @@
       font-size: 12px;
       color: #cbd5e1;
     }
+    #data-status {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #93c5fd;
+    }
     .controls {
       padding: 12px 16px;
       border-bottom: 1px solid #e5e7eb;
@@ -222,6 +227,7 @@
       <div class="sidebar-header">
         <h1>מפת שורשים משפחתית</h1>
         <p>משפחות נאמני (ארליכמן–גוטוויין) וקוכן (קוכן–ספירשטיין)</p>
+        <div id="data-status">טוען נתונים...</div>
       </div>
       <div class="controls">
         <input type="text" id="search" placeholder="חיפוש מקום, שנה או אירוע..." />
@@ -243,6 +249,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
+    // =========================================================================
+    // עדכון אוטומטי מ-Google Sheets:
+    // הדבק כאן את הקישור מ-File -> Share -> Publish to web -> CSV
+    // כל עוד זה ריק (""), המפה תשתמש בנתונים המובנים למטה כגיבוי.
+    // =========================================================================
+    const SHEET_CSV_URL = "";
+
     const BRANCHES = {
       erlichman: { label: "נאמני – ארליכמן", color: "#2563eb" },
       gutwein:   { label: "נאמני – גוטוויין/ברגר", color: "#059669" },
@@ -250,193 +263,61 @@
       sapir:     { label: "קוכן – ספירשטיין", color: "#9333ea" }
     };
 
-    const PLACES = [
-      {
-        branch: "erlichman",
-        name: "אולשיצה (Oleszyce), פולין",
-        years: "1878–1910",
-        lat: 50.1656, lng: 23.0258,
-        desc: "מקום לידתו של אברהם ארליכמן (21.04.1878), הוריו יעקב ואסתר אורבך, ולידת סבא דב ברנרד ארליכמן (09.03.1910)."
-      },
-      {
-        branch: "erlichman",
-        name: "נובי סונץ' (Nowy Sącz), פולין",
-        years: "1887–1912",
-        lat: 49.6218, lng: 20.6971,
-        desc: "לידת גליקעל/גיטל קורץ-בכנר (1887), נישואי אברהם וגליקעל (12.06.1907, אקט 22), לידת יוסף (1908, רח' Hoffmanna 55) ולידת יעקב (1912)."
-      },
-      {
-        branch: "erlichman",
-        name: "פרידק-מיסטק (Frýdek-Místek), צ'כיה",
-        years: "1916–1927",
-        lat: 49.6819, lng: 18.3673,
-        desc: "מגורי משפחת ארליכמן במורביה; לימודי יוסף, דב (1922–1926) ויעקב (1923–1927) בגימנסיות; עסק העצים של אדולף ויוליוס ארליכמן."
-      },
-      {
-        branch: "erlichman",
-        name: "ראיצ'ה (Rajcza), פולין",
-        years: "1914–1915",
-        lat: 49.5033, lng: 19.0989,
-        desc: "אזכורים של יוליוס, אדולף וגיזלה ארליכמן מגליציה (1914–1915)."
-      },
-      {
-        branch: "erlichman",
-        name: "מורבסקה אוסטרבה (Ostrava), צ'כיה",
-        years: "1928–1929",
-        lat: 49.8209, lng: 18.2625,
-        desc: "לימודי חנה (Anna) ארליכמן בליציאום לבנות."
-      },
-      {
-        branch: "erlichman",
-        name: "פראג – זאבהליצה (Praha – Záběhlice), צ'כיה",
-        years: "1936–1938",
-        lat: 50.0525, lng: 14.4926,
-        desc: "מדריך הכתובות של פראג 1937–1938 (עמ' 225) — דב ברנרד ארליכמן; הנפקת דרכון המעבר הצ'כוסלובקי (20.10.1936)."
-      },
-      {
-        branch: "erlichman",
-        name: "קרלסבד (Karlovy Vary), צ'כיה",
-        years: "1924",
-        lat: 50.2327, lng: 12.8712,
-        desc: "אזכור של גיזלה ארליכמן ברשימות הנופשים (1924)."
-      },
-      {
-        branch: "erlichman",
-        name: "ברנו (Brno), צ'כיה",
-        years: "1927",
-        lat: 49.1951, lng: 16.6068,
-        desc: "אזכור של גיזלה ארליכמן (1927)."
-      },
-      {
-        branch: "erlichman",
-        name: "אושוויץ (Auschwitz / Oświęcim), פולין",
-        years: "1942",
-        lat: 50.0274, lng: 19.2020,
-        desc: "מקום הירצחם של יוליוס ארליכמן (יליד 1890), אשתו תרזיה ובתם אדיטה (1942)."
-      },
-      {
-        branch: "erlichman",
-        name: "קיבוץ מחר – הדר (סמוך לכפר סבא), ישראל",
-        years: "1938–1942",
-        lat: 32.1620, lng: 34.8920,
-        desc: "עליית דב ושרה לקיבוץ מחר (23.03.1938) ורישום בפנקס הבוחרים תש\"ב (1941–1942)."
-      },
-      {
-        branch: "erlichman",
-        name: "קיבוץ גברעם, ישראל",
-        years: "1942–1997",
-        lat: 31.5947, lng: 34.6119,
-        desc: "ביתם של דב ושרה נאמני; פטירתו של דב (13.09.1997) ומקום קבורתו."
-      },
-      {
-        branch: "erlichman",
-        name: "קריית גת, ישראל",
-        years: "שנות ה-50+",
-        lat: 31.6100, lng: 34.7642,
-        desc: "חנה (אחותו של דב) ובעלה זאב גולדרייך (חנות בגדים בקריית גת)."
-      },
-      {
-        branch: "erlichman",
-        name: "לונדון – וילסדן (Willesden), אנגליה",
-        years: "1957",
-        lat: 51.5492, lng: -0.2210,
-        desc: "נישואי יעקב ארליכמן ל-Hannah S. Glass (1957)."
-      },
-      {
-        branch: "erlichman",
-        name: "לונדון – קרוידון (Croydon), אנגליה",
-        years: "1969",
-        lat: 51.3762, lng: -0.0982,
-        desc: "פטירת יעקב ארליכמן (24.12.1969)."
-      },
-      {
-        branch: "gutwein",
-        name: "יאבלוניצה רוסקה (Jabłonica Ruska), פולין",
-        years: "סביב 1881–1916",
-        lat: 49.6836, lng: 22.3578,
-        desc: "מקום מוצאו של יהושע (Oziás) גוטוויין (יליד ~1881–1882) לפי מסמכי הנוטריון בבודפשט מ-1916."
-      },
-      {
-        branch: "gutwein",
-        name: "בודפשט – רובע 8 (VIII. Bókay tér 4), הונגריה",
-        years: "1915",
-        lat: 47.4864, lng: 19.0764,
-        desc: "לידת סבתא שרלוטה (שרה) גוטוויין (17.03.1915, אקט 898)."
-      },
-      {
-        branch: "gutwein",
-        name: "בודפשט – רובע 7 (Garay u. 12 / 29 / tér 21), הונגריה",
-        years: "1915–1916",
-        lat: 47.5030, lng: 19.0802,
-        desc: "מגורי יהושע (Oziás) גוטוויין וארנה ברגר (סוחר תבואה ומורה לתלמוד)."
-      },
-      {
-        branch: "gutwein",
-        name: "תל אביב (לידת אמנון), ישראל",
-        years: "1940",
-        lat: 32.0853, lng: 34.7818,
-        desc: "לידת הבן אמנון נאמני (04.10.1940), המופיע בתיק ההתאזרחות המשותף של דב ושרה."
-      },
-      {
-        branch: "gutwein",
-        name: "ארץ ישראל (עליית יהושע גוטוויין)",
-        years: "1946",
-        lat: 32.0650, lng: 34.7900,
-        desc: "עליית יהושע (Oziás) גוטוויין לישראל לאחר השואה (1946)."
-      },
-      {
-        branch: "kuchen",
-        name: "ראווה רוסקה (Rawa Ruska), אוקראינה",
-        years: "1880–1905",
-        lat: 50.2286, lng: 23.6214,
-        desc: "מוצא משפחת אדל–ווליש (ברטה/באשה אדל); נישואי שמואל מיילך קוכן וברטה/באשה אדל (09.04.1905, Folio 69, אקט 8)."
-      },
-      {
-        branch: "kuchen",
-        name: "לבוב – רח' אוובוצובה 6 (ul. Owocowa 6), אוקראינה",
-        years: "1906",
-        lat: 49.8458, lng: 24.0229,
-        desc: "לידת סלומאה (Salomea) קוכן, אחותו של סבא בניק (14.04.1906, אקט 420)."
-      },
-      {
-        branch: "kuchen",
-        name: "לבוב – רח' סלונצ'נה 32 (ul. Słoneczna 32), אוקראינה",
-        years: "1908–1911",
-        lat: 49.8442, lng: 24.0285,
-        desc: "לידת סבא ברנרד/בניק קוכן (06.06.1908, אקט 667) ולידת אחיו מאוריצי וילהלם (18.06.1909, אקט 798; נפטר בלבוב 27.12.1911)."
-      },
-      {
-        branch: "kuchen",
-        name: "ישראל (משפחת קוכן)",
-        years: "1930s–1982",
-        lat: 32.0750, lng: 34.7700,
-        desc: "נישואי ברנרד (בניק) קוכן לאסתר ספירשטיין והקמת המשפחה; פטירת ברנרד ב-1982."
-      },
-      {
-        branch: "sapir",
-        name: "ורשה – בית הספר לאחיות (Szkoła Pielęgniarstwa), פולין",
-        years: "1935",
-        lat: 52.2319, lng: 20.9678,
-        desc: "הכשרתה של אסתר ספירשטיין כאחות מוסמכת (בחינה 14.05.1935, דיפלומה L.799 מ-31.05.1935 מטעם Ministerstwo Opieki Społecznej)."
-      },
-      {
-        branch: "sapir",
-        name: "תל אביב – ההסתדרות / ארגון האחיות, ישראל",
-        years: "1937+",
-        lat: 32.0880, lng: 34.7920,
-        desc: "עליית אסתר ספירשטיין (1937), חברות בהסתדרות/מועצת פועלי ת\"א (פנקס 438791) ובארגון הארצי של האחיות (מס' 4312)."
-      }
+    const FALLBACK_PLACES = [
+      { branch: "erlichman", name: "אולשיצה (Oleszyce), פולין", years: "1878–1910", lat: 50.1656, lng: 23.0258, desc: "מקום לידתו של אברהם ארליכמן (21.04.1878), הוריו יעקב ואסתר אורבך, ולידת סבא דב ברנרד ארליכמן (09.03.1910)." },
+      { branch: "erlichman", name: "נובי סונץ' (Nowy Sącz), פולין", years: "1887–1912", lat: 49.6218, lng: 20.6971, desc: "לידת גליקעל/גיטל קורץ-בכנר (1887), נישואי אברהם וגליקעל (12.06.1907, אקט 22), לידת יוסף (1908, רח' Hoffmanna 55) ולידת יעקב (1912)." },
+      { branch: "erlichman", name: "פרידק-מיסטק (Frýdek-Místek), צ'כיה", years: "1916–1927", lat: 49.6819, lng: 18.3673, desc: "מגורי משפחת ארליכמן במורביה; לימודי יוסף, דב (1922–1926) ויעקב (1923–1927) בגימנסיות; עסק העצים של אדולף ויוליוס ארליכמן." },
+      { branch: "erlichman", name: "ראיצ'ה (Rajcza), פולין", years: "1914–1915", lat: 49.5033, lng: 19.0989, desc: "אזכורים של יוליוס, אדולף וגיזלה ארליכמן מגליציה (1914–1915)." },
+      { branch: "erlichman", name: "מורבסקה אוסטרבה (Ostrava), צ'כיה", years: "1928–1929", lat: 49.8209, lng: 18.2625, desc: "לימודי חנה (Anna) ארליכמן בליציאום לבנות." },
+      { branch: "erlichman", name: "פראג – זאבהליצה (Praha – Záběhlice), צ'כיה", years: "1936–1938", lat: 50.0525, lng: 14.4926, desc: "מדריך הכתובות של פראג 1937–1938 (עמ' 225) — דב ברנרד ארליכמן; הנפקת דרכון המעבר הצ'כוסלובקי (20.10.1936)." },
+      { branch: "erlichman", name: "קרלסבד (Karlovy Vary), צ'כיה", years: "1924", lat: 50.2327, lng: 12.8712, desc: "אזכור של גיזלה ארליכמן ברשימות הנופשים (1924)." },
+      { branch: "erlichman", name: "ברנו (Brno), צ'כיה", years: "1927", lat: 49.1951, lng: 16.6068, desc: "אזכור של גיזלה ארליכמן (1927)." },
+      { branch: "erlichman", name: "אושוויץ (Auschwitz / Oświęcim), פולין", years: "1942", lat: 50.0274, lng: 19.2020, desc: "מקום הירצחם של יוליוס ארליכמן (יליד 1890), אשתו תרזיה ובתם אדיטה (1942)." },
+      { branch: "erlichman", name: "קיבוץ מחר – הדר (סמוך לכפר סבא), ישראל", years: "1938–1942", lat: 32.1620, lng: 34.8920, desc: "עליית דב ושרה לקיבוץ מחר (23.03.1938) ורישום בפנקס הבוחרים תש\"ב (1941–1942)." },
+      { branch: "erlichman", name: "קיבוץ גברעם, ישראל", years: "1942–1997", lat: 31.5947, lng: 34.6119, desc: "ביתם של דב ושרה נאמני; פטירתו של דב (13.09.1997) ומקום קבורתו." },
+      { branch: "erlichman", name: "קריית גת, ישראל", years: "שנות ה-50+", lat: 31.6100, lng: 34.7642, desc: "חנה (אחותו של דב) ובעלה זאב גולדרייך (חנות בגדים בקריית גת)." },
+      { branch: "erlichman", name: "לונדון – וילסדן (Willesden), אנגליה", years: "1957", lat: 51.5492, lng: -0.2210, desc: "נישואי יעקב ארליכמן ל-Hannah S. Glass (1957)." },
+      { branch: "erlichman", name: "לונדון – קרוידון (Croydon), אנגליה", years: "1969", lat: 51.3762, lng: -0.0982, desc: "פטירת יעקב ארליכמן (24.12.1969)." },
+      { branch: "gutwein", name: "יאבלוניצה רוסקה (Jabłonica Ruska), פולין", years: "סביב 1881–1916", lat: 49.6836, lng: 22.3578, desc: "מקום מוצאו של יהושע (Oziás) גוטוויין (יליד ~1881–1882) לפי מסמכי הנוטריון בבודפשט מ-1916." },
+      { branch: "gutwein", name: "בודפשט – רובע 8 (VIII. Bókay tér 4), הונגריה", years: "1915", lat: 47.4864, lng: 19.0764, desc: "לידת סבתא שרלוטה (שרה) גוטוויין (17.03.1915, אקט 898)." },
+      { branch: "gutwein", name: "בודפשט – רובע 7 (Garay u. 12 / 29 / tér 21), הונגריה", years: "1915–1916", lat: 47.5030, lng: 19.0802, desc: "מגורי יהושע (Oziás) גוטוויין וארנה ברגר (סוחר תבואה ומורה לתלמוד)." },
+      { branch: "gutwein", name: "תל אביב (לידת אמנון), ישראל", years: "1940", lat: 32.0853, lng: 34.7818, desc: "לידת הבן אמנון נאמני (04.10.1940), המופיע בתיק ההתאזרחות המשותף של דב ושרה." },
+      { branch: "gutwein", name: "ארץ ישראל (עליית יהושע גוטוויין)", "years": "1946", lat: 32.0650, lng: 34.7900, desc: "עליית יהושע (Oziás) גוטוויין לישראל לאחר השואה (1946)." },
+      { branch: "kuchen", name: "ראווה רוסקה (Rawa Ruska), אוקראינה", years: "1880–1905", lat: 50.2286, lng: 23.6214, desc: "מוצא משפחת אדל–ווליש (ברטה/באשה אדל); נישואי שמואל מיילך קוכן וברטה/באשה אדל (09.04.1905, Folio 69, אקט 8)." },
+      { branch: "kuchen", name: "לבוב – רח' אוובוצובה 6 (ul. Owocowa 6), אוקראינה", years: "1906", lat: 49.8458, lng: 24.0229, desc: "לידת סלומאה (Salomea) קוכן, אחותו של סבא בניק (14.04.1906, אקט 420)." },
+      { branch: "kuchen", name: "לבוב – רח' סלונצ'נה 32 (ul. Słoneczna 32), אוקראינה", years: "1908–1911", lat: 49.8442, lng: 24.0285, desc: "לידת סבא ברנרד/בניק קוכן (06.06.1908, אקט 667) ולידת אחיו מאוריצי וילהלם (18.06.1909, אקט 798; נפטר בלבוב 27.12.1911)." },
+      { branch: "kuchen", name: "ישראל (משפחת קוכן)", years: "1930s–1982", lat: 32.0750, lng: 34.7700, desc: "נישואי ברנרד (בניק) קוכן לאסתר ספירשטיין והקמת המשפחה; פטירת ברנרד ב-1982." },
+      { branch: "sapir", name: "ורשה – בית הספר לאחיות (Szkoła Pielęgniarstwa), פולין", years: "1935", lat: 52.2319, lng: 20.9678, desc: "הכשרתה של אסתר ספירשטיין כאחות מוסמכת (בחינה 14.05.1935, דיפלומה L.799 מ-31.05.1935 מטעם Ministerstwo Opieki Społecznej)." },
+      { branch: "sapir", name: "תל אביב – ההסתדרות / ארגון האחיות, ישראל", years: "1937+", lat: 32.0880, lng: 34.7920, desc: "עליית אסתר ספירשטיין (1937), חברות בהסתדרות/מועצת פועלי ת\"א (פנקס 438791) ובארגון הארצי של האחיות (מס' 4312)." }
     ];
 
-    const map = L.map("map", { zoomControl: true }).setView([47.5, 22.5], 5);
-
-   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    // --- בורר מפות (Esri Streets באנגלית, לוויין, OpenStreetMap מקומי) ---
+    const streetMap = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
       attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors',
       maxZoom: 19
-    }).addTo(map);
+    });
+    const satelliteMap = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: 'Tiles &copy; Esri &mdash; Maxar, Earthstar Geographics',
+      maxZoom: 19
+    });
+    const osmMap = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    });
+
+    const map = L.map("map", {
+      zoomControl: true,
+      layers: [streetMap]
+    }).setView([47.5, 22.5], 5);
+
+    L.control.layers({
+      "מפת רחובות (אנגלית)": streetMap,
+      "תצלום לוויין": satelliteMap,
+      "OpenStreetMap (מקומי)": osmMap
+    }, null, { position: "topleft" }).addTo(map);
 
     const activeBranches = new Set(Object.keys(BRANCHES));
-    const markers = [];
+    let markers = [];
 
     function makeIcon(color) {
       return L.divIcon({
@@ -454,20 +335,60 @@
       });
     }
 
-    PLACES.forEach((p, idx) => {
-      const b = BRANCHES[p.branch];
-      const marker = L.marker([p.lat, p.lng], { icon: makeIcon(b.color) });
-      marker.bindPopup(`
-        <div>
-          <span class="popup-badge" style="background:${b.color}">${b.label}</span>
-          <h3 class="popup-title">${p.name}</h3>
-          <div class="popup-years">שנים: ${p.years}</div>
-          <p class="popup-desc">${p.desc}</p>
-        </div>
-      `);
-      marker.addTo(map);
-      markers.push({ place: p, marker, idx });
-    });
+    function clearMarkers() {
+      markers.forEach(m => { if (map.hasLayer(m.marker)) map.removeLayer(m.marker); });
+      markers = [];
+    }
+
+    function loadPlaces(placesArray, statusText) {
+      clearMarkers();
+      placesArray.forEach((p, idx) => {
+        const b = BRANCHES[p.branch] || { label: p.branch || "אחר", color: "#475569" };
+        const lat = parseFloat(p.lat);
+        const lng = parseFloat(p.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        const marker = L.marker([lat, lng], { icon: makeIcon(b.color) });
+        marker.bindPopup(`
+          <div>
+            <span class="popup-badge" style="background:${b.color}">${b.label}</span>
+            <h3 class="popup-title">${p.name}</h3>
+            <div class="popup-years">שנים: ${p.years || ""}</div>
+            <p class="popup-desc">${p.desc || ""}</p>
+          </div>
+        `);
+        marker.addTo(map);
+        markers.push({ place: { ...p, lat, lng }, marker, idx });
+      });
+      document.getElementById("data-status").textContent = statusText;
+      renderListAndMarkers();
+      fitAll();
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cur = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i], n = text[i + 1];
+        if (c === '"' && inQuotes && n === '"') { cur += '"'; i++; }
+        else if (c === '"') { inQuotes = !inQuotes; }
+        else if (c === ',' && !inQuotes) { row.push(cur.trim()); cur = ""; }
+        else if ((c === '\n' || c === '\r') && !inQuotes) {
+          if (c === '\r' && n === '\n') i++;
+          row.push(cur.trim());
+          if (row.some(cell => cell !== "")) rows.push(row);
+          row = []; cur = "";
+        } else { cur += c; }
+      }
+      if (cur || row.length) { row.push(cur.trim()); rows.push(row); }
+      if (rows.length < 2) return [];
+      const headers = rows[0].map(h => h.replace(/^\uFEFF/, "").toLowerCase().trim());
+      return rows.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = r[idx] || "");
+        return obj;
+      });
+    }
 
     function buildLegend() {
       const el = document.getElementById("legend");
@@ -495,15 +416,15 @@
       list.innerHTML = "";
 
       markers.forEach(({ place, marker }) => {
-        const matchesBranch = activeBranches.has(place.branch);
+        const matchesBranch = activeBranches.has(place.branch) || !BRANCHES[place.branch];
         const matchesQuery = !q ||
-          place.name.toLowerCase().includes(q) ||
-          place.desc.toLowerCase().includes(q) ||
-          place.years.toLowerCase().includes(q);
+          (place.name || "").toLowerCase().includes(q) ||
+          (place.desc || "").toLowerCase().includes(q) ||
+          (place.years || "").toLowerCase().includes(q);
 
         if (matchesBranch && matchesQuery) {
           if (!map.hasLayer(marker)) marker.addTo(map);
-          const b = BRANCHES[place.branch];
+          const b = BRANCHES[place.branch] || { label: place.branch || "אחר", color: "#475569" };
           const card = document.createElement("div");
           card.className = "place-card";
           card.innerHTML = `
@@ -511,8 +432,8 @@
               <span class="dot" style="background:${b.color}"></span>
               <span>${place.name}</span>
             </div>
-            <div class="place-card-meta">${b.label} • ${place.years}</div>
-            <div class="place-card-desc">${place.desc}</div>
+            <div class="place-card-meta">${b.label} • ${place.years || ""}</div>
+            <div class="place-card-desc">${place.desc || ""}</div>
           `;
           card.onclick = () => {
             map.setView([place.lat, place.lng], Math.max(map.getZoom(), 11), { animate: true });
@@ -529,15 +450,9 @@
       const visible = markers.filter(m => map.hasLayer(m.marker)).map(m => m.marker.getLatLng());
       if (visible.length) map.fitBounds(L.latLngBounds(visible).pad(0.15));
     }
-    function focusEurope() {
-      map.setView([49.8, 19.5], 6, { animate: true });
-    }
-    function focusIsrael() {
-      map.setView([31.9, 34.8], 9, { animate: true });
-    }
-    function focusLviv() {
-      map.setView([49.845, 24.026], 14, { animate: true });
-    }
+    function focusEurope() { map.setView([49.8, 19.5], 6, { animate: true }); }
+    function focusIsrael() { map.setView([31.9, 34.8], 9, { animate: true }); }
+    function focusLviv() { map.setView([49.845, 24.026], 14, { animate: true }); }
     function toggleSidebar() {
       document.getElementById("sidebar").classList.toggle("collapsed");
       setTimeout(() => map.invalidateSize(), 260);
@@ -545,8 +460,24 @@
 
     document.getElementById("search").addEventListener("input", renderListAndMarkers);
     buildLegend();
-    renderListAndMarkers();
-    fitAll();
+
+    if (SHEET_CSV_URL && SHEET_CSV_URL.trim().startsWith("http")) {
+      fetch(SHEET_CSV_URL.trim())
+        .then(r => r.text())
+        .then(text => {
+          const parsed = parseCSV(text);
+          if (parsed.length > 0) {
+            loadPlaces(parsed, `מחובר ל-Google Sheets (${parsed.length} מקומות)`);
+          } else {
+            loadPlaces(FALLBACK_PLACES, `נתונים מובנים (${FALLBACK_PLACES.length} מקומות)`);
+          }
+        })
+        .catch(() => {
+          loadPlaces(FALLBACK_PLACES, `שגיאה בטעינת הגיליון – מוצג גיבוי (${FALLBACK_PLACES.length} מקומות)`);
+        });
+    } else {
+      loadPlaces(FALLBACK_PLACES, `נתונים מובנים (${FALLBACK_PLACES.length} מקומות)`);
+    }
   </script>
 </body>
 </html>
