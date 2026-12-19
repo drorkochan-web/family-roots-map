@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>עץ משפחה: נאמני וקוכן</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #94a3b8;
+    --panel-w: 380px;
+    --header-bg: #1e293b;
+    --lead: #b45309;
+    --lead-bg: #fef3c7;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ---------- Header ---------- */
+  header {
+    background: var(--header-bg); color: #fff;
+    padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,.15); z-index: 20;
+  }
+  header h1 { margin: 0; font-size: 18px; line-height: 1.3; }
+  header .sub { font-size: 12px; color: #cbd5e1; }
+  .map-link {
+    background: #f59e0b; color: #1e293b; font-weight: 700; text-decoration: none;
+    padding: 8px 14px; border-radius: 8px; font-size: 14px; white-space: nowrap;
+  }
+  .map-link:hover { background: #fbbf24; }
+  .spacer { flex: 1; }
+  .search-wrap { position: relative; }
+  #search {
+    width: 260px; max-width: 70vw; padding: 8px 12px; border-radius: 8px; border: 1px solid #475569;
+    background: #0f172a; color: #fff; font-size: 14px;
+  }
+  #search::placeholder { color: #94a3b8; }
+  #search-results {
+    position: absolute; top: 40px; right: 0; width: 320px; max-height: 60vh; overflow: auto;
+    background: #fff; color: var(--ink); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    display: none; z-index: 40;
+  }
+  #search-results.open { display: block; }
+  .sr-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+  .sr-item:hover, .sr-item.active { background: #f1f5f9; }
+  .sr-item small { display: block; color: var(--muted); font-size: 12px; }
+  .sr-empty { padding: 10px 12px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- Toolbar (filters + legend) ---------- */
+  #toolbar {
+    background: #fff; border-bottom: 1px solid #e5e7eb; padding: 8px 16px;
+    display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; z-index: 10;
+  }
+  .families { display: inline-flex; background: #e2e8f0; border-radius: 10px; padding: 3px; gap: 2px; }
+  .families button {
+    border: none; background: transparent; padding: 6px 14px; border-radius: 8px; font-size: 14px; font-weight: 700;
+    color: #334155; cursor: pointer; white-space: nowrap;
+  }
+  .families button.on { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 2px solid var(--c); color: var(--c); background: #fff; border-radius: 999px;
+    padding: 4px 12px; cursor: pointer; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .chip.on { background: var(--c); color: #fff; }
+  .chip.on .dot { background: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend svg { display: block; }
+  .tag-lead {
+    display: inline-block; background: var(--lead-bg); color: var(--lead); border: 1px dashed var(--lead);
+    border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .zoom-btns { display: flex; gap: 4px; margin-inline-start: auto; }
+  .zoom-btns button {
+    border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; min-width: 34px; height: 30px;
+    cursor: pointer; font-size: 15px; color: var(--ink);
+  }
+  .zoom-btns button:hover { background: #f1f5f9; }
+
+  /* ---------- Canvas ---------- */
+  #main { flex: 1; position: relative; display: flex; overflow: hidden; }
+  #viewport {
+    flex: 1; position: relative; overflow: hidden; cursor: grab; touch-action: none;
+    background-image: radial-gradient(#d8dee6 1px, transparent 1px); background-size: 22px 22px;
+  }
+  #viewport.dragging { cursor: grabbing; }
+  #stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+  #edges { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+  .edge { fill: none; stroke: var(--line); stroke-width: 2; }
+  .edge.unverified { stroke: var(--lead); stroke-dasharray: 7 6; }
+  .edge.business { stroke: #64748b; stroke-dasharray: 2 5; stroke-linecap: round; }
+  .edge.side { stroke-width: 1.5; opacity: .45; }
+  .edge.side.hl { stroke-width: 2.5; opacity: 1; }
+  .edge.dim, .union.dim, .edge-label.dim { opacity: .15; }
+  .union { fill: #fff; stroke: #64748b; stroke-width: 2; }
+  .union.unverified { stroke: var(--lead); stroke-dasharray: 3 2; }
+  .edge-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+  .edge-label.biz { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 6px; padding: 1px 6px; font-size: 11px; }
+
+  .node {
+    position: absolute; background: #fff; border-radius: 10px; cursor: pointer;
+    border: 2px solid var(--c); box-shadow: 0 2px 6px rgba(15,23,42,.10);
+    padding: 0 10px 6px; overflow: hidden; user-select: none;
+    transition: box-shadow .15s, opacity .15s, transform .15s;
+  }
+  .node::before { content: ""; display: block; height: 6px; margin: 0 -10px 6px; background: var(--c); }
+  .node:hover { box-shadow: 0 6px 16px rgba(15,23,42,.18); }
+  .node.unverified { border-style: dashed; background: #fffdf7; }
+  .node.unverified::before { background: repeating-linear-gradient(-45deg, var(--c) 0 6px, transparent 6px 10px); }
+  .node.selected { box-shadow: 0 0 0 4px rgba(245,158,11,.55), 0 6px 16px rgba(15,23,42,.18); }
+  .node.match { box-shadow: 0 0 0 4px rgba(37,99,235,.45); }
+  .node.dim { opacity: .2; }
+  .node .nm { font-weight: 700; font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .alt { font-size: 11.5px; color: var(--muted); direction: ltr; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .yrs { font-size: 12px; color: #334155; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .badges { position: absolute; bottom: 5px; left: 8px; display: flex; gap: 4px; }
+  .node .leads { font-size: 10.5px; color: var(--lead); font-weight: 700; }
+
+  /* ---------- Side panel ---------- */
+  #panel {
+    width: var(--panel-w); max-width: 100vw; background: #fff; border-right: 1px solid #e5e7eb;
+    box-shadow: 2px 0 14px rgba(0,0,0,.08); overflow-y: auto; display: none; position: relative; z-index: 15;
+    order: 2; /* RTL: panel on the left side */
+  }
+  #panel.open { display: block; }
+  #panel .p-head { padding: 16px 18px 12px; border-top: 6px solid var(--c); background: #f8fafc; border-bottom: 1px solid #e5e7eb; }
+  #panel .p-close {
+    position: absolute; top: 12px; left: 12px; border: none; background: #e2e8f0; border-radius: 50%;
+    width: 30px; height: 30px; cursor: pointer; font-size: 16px; line-height: 30px;
+  }
+  #panel h2 { margin: 0 0 4px; font-size: 20px; padding-left: 36px; }
+  #panel .p-alt { color: var(--muted); font-size: 13px; }
+  #panel .p-branch { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700; color: #fff; background: var(--c); border-radius: 999px; padding: 2px 10px; }
+  #panel .p-status { display: inline-block; margin-top: 8px; margin-inline-start: 6px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: #dcfce7; color: #166534; }
+  #panel .p-status.no { background: var(--lead-bg); color: var(--lead); border: 1px dashed var(--lead); }
+  #panel section { padding: 12px 18px; border-bottom: 1px solid #f1f5f9; }
+  #panel h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: .02em; }
+  #panel dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 14px; }
+  #panel dt { color: var(--muted); }
+  #panel dd { margin: 0; }
+  #panel ul { margin: 0; padding-inline-start: 18px; font-size: 14px; line-height: 1.55; }
+  #panel p { margin: 0; font-size: 14px; line-height: 1.6; }
+  #panel .leads-box { background: var(--lead-bg); border: 1px dashed var(--lead); border-radius: 8px; padding: 8px 10px; }
+  #panel .leads-box li { color: #78350f; }
+  .rel-link { color: #1d4ed8; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .rel-row { font-size: 14px; margin-bottom: 4px; }
+  .rel-row .k { color: var(--muted); }
+  .empty { color: #9ca3af; font-size: 13px; }
+
+  #tip {
+    position: fixed; z-index: 60; max-width: 320px; background: #0f172a; color: #e2e8f0; border-radius: 10px;
+    padding: 10px 12px; font-size: 12.5px; line-height: 1.5; box-shadow: 0 10px 28px rgba(0,0,0,.3);
+    pointer-events: none; opacity: 0; transition: opacity .12s; border-top: 4px solid var(--c, #64748b);
+  }
+  #tip.show { opacity: 1; }
+  #tip b { color: #fff; font-size: 13.5px; }
+  #tip .t-h { color: #94a3b8; font-weight: 700; margin-top: 6px; font-size: 11.5px; }
+  #tip ul { margin: 2px 0 0; padding-inline-start: 16px; }
+  #tip .t-none { color: #64748b; }
+  .node .docs { font-size: 10.5px; color: #334155; font-weight: 700; }
+  .doc-link { color: #1d4ed8; }
+  .doc-file { color: var(--muted); font-size: 12px; unicode-bidi: plaintext; }
+  #lock {
+    position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, #1e293b, #334155); padding: 20px;
+  }
+  #lock.open { display: flex; }
+  #lock form {
+    background: #fff; border-radius: 18px; padding: 32px 28px; width: 100%; max-width: 420px; text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,.35);
+  }
+  #lock .stripes { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: -8px 0 22px; }
+  #lock .stripes span { flex: 1; }
+  #lock h2 { margin: 0 0 6px; font-size: 26px; }
+  #lock p { margin: 0 0 22px; color: var(--muted); font-size: 17px; }
+  #lock input[type=password] {
+    width: 100%; font-size: 22px; padding: 14px 16px; border: 2px solid #cbd5e1; border-radius: 12px; text-align: center;
+  }
+  #lock input[type=password]:focus { outline: none; border-color: #2563eb; }
+  #lock label { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 4px; font-size: 17px; cursor: pointer; }
+  #lock input[type=checkbox] { width: 22px; height: 22px; }
+  #lock button {
+    width: 100%; margin-top: 16px; font-size: 22px; font-weight: 700; padding: 14px; border: none; border-radius: 12px;
+    background: #2563eb; color: #fff; cursor: pointer;
+  }
+  #lock button:disabled { opacity: .7; }
+  #lock-err { color: #b91c1c; font-size: 17px; min-height: 24px; margin-top: 12px; }
+  #logout { background: transparent; color: #cbd5e1; border: 1px solid #475569; border-radius: 8px; padding: 7px 10px; cursor: pointer; font-size: 13px; }
+  #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; color: var(--muted); font-size: 15px; }
+  #msg.err { color: #b91c1c; }
+
+  footer { font-size: 11px; color: var(--muted); padding: 4px 16px; background: #fff; border-top: 1px solid #e5e7eb; }
+
+  @media (max-width: 760px) {
+    header { padding: 8px 10px; gap: 8px; }
+    header h1 { font-size: 15px; }
+    header .sub, .spacer { display: none; }
+    .map-link { padding: 6px 10px; font-size: 13px; }
+    #toolbar { padding: 6px 10px; }
+    .chips { display: none; }
+    .families button { padding: 6px 10px; font-size: 13px; }
+    #search { width: 100%; }
+    .search-wrap { flex: 1 1 0; min-width: 0; }
+    #search-results { width: 100%; }
+    #panel { position: absolute; inset: auto 0 0 0; width: 100%; max-height: 62%; border-top: 1px solid #e5e7eb; box-shadow: 0 -6px 18px rgba(0,0,0,.15); }
+    .legend { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <form id="lock-form" autocomplete="on">
+    <div class="stripes"><span style="background:#2563eb"></span><span style="background:#059669"></span><span style="background:#dc2626"></span><span style="background:#9333ea"></span></div>
+    <h2>עץ המשפחה</h2>
+    <p>נאמני וקוכן · הכניסה למשפחה בלבד</p>
+    <input id="lock-username" type="text" name="username" value="family" autocomplete="username" hidden />
+    <input id="lock-pw" type="password" name="password" placeholder="סיסמה" autocomplete="current-password" aria-label="סיסמה" />
+    <label><input id="lock-remember" type="checkbox" checked /> לזכור אותי במכשיר הזה</label>
+    <button id="lock-btn" type="submit">כניסה</button>
+    <div id="lock-err" role="alert"></div>
+  </form>
+</div>
+
+<header>
+  <div>
+    <h1 id="title">עץ משפחה</h1>
+    <div class="sub">נאמני (ארליכמן–גוטוויין) · קוכן (קוכן–ספירשטיין)</div>
+  </div>
+  <a class="map-link" id="map-link" href="https://drorkochan-web.github.io/family-roots-map/">🗺️ למפת השורשים החיה</a>
+  <div class="spacer"></div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="חיפוש לפי שם, שנה או מקום…" autocomplete="off" />
+    <div id="search-results" role="listbox"></div>
+  </div>
+  <button id="logout" style="display:none" title="שכח את הסיסמה במכשיר הזה">יציאה</button>
+</header>
+
+<div id="toolbar">
+  <div class="families" id="families" role="tablist"></div>
+  <div class="chips" id="chips"></div>
+  <div class="legend">
+    <span><svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="#94a3b8" stroke-width="2"/></svg>קשר מאומת ממסמך</span>
+    <span><svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="#b45309" stroke-width="2" stroke-dasharray="7 6"/></svg><span class="tag-lead">כיוון פתוח / לבדיקה</span></span>
+    <span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="#fff" stroke="#64748b" stroke-width="2"/></svg>נישואין</span>
+  </div>
+  <div class="zoom-btns">
+    <button id="zin" title="הגדלה">+</button>
+    <button id="zout" title="הקטנה">−</button>
+    <button id="zfit" title="התאמה למסך">⤢</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="viewport">
+    <div id="stage">
+      <svg id="edges"></svg>
+    </div>
+    <div id="msg">טוען נתונים…</div>
+    <div id="tip" role="tooltip"></div>
+  </div>
+  <aside id="panel" aria-live="polite"></aside>
+</div>
+
+<footer id="footer"></footer>
+
+<script src="lib/dagre.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Config ----------
+  var ENC_URL = "family_data.enc.json";   // encrypted data (what is published)
+  var DATA_URL = "family_data.json";      // plaintext, used only for local work (not in the repo)
+  var KEY_STORE = "familyTreeKey.v1";
+  var NODE_W = 196, NODE_H = 84, UNION_R = 6;
+  var REL_LABEL = { parent_child: "הורה–ילד", marriage: "נישואין", possible_relative: "קרבה משוערת", business: "קשר עסקי" };
+
+  // ---------- State ----------
+  var DATA = null, BR = {}, PEOPLE = {}, REL = [];
+  var activeBranches = {};
+  var layout = null;              // { nodes: {id:{x,y}}, width, height }
+  var view = { x: 0, y: 0, k: 1 };
+  var selectedId = null, matchIds = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var viewport = $("viewport"), stage = $("stage"), edgesSvg = $("edges");
+
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === "text") n.textContent = attrs[k];
+      else if (k === "class") n.className = attrs[k];
+      else if (k === "style") n.style.cssText = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    }
+    (children || []).forEach(function (c) { if (c) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function svgEl(tag, attrs) {
+    var n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  // ---------- Load (encrypted) ----------
+  function b64(u8) { var s = ""; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+  function unb64(t) { var s = atob(t), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function deriveKey(password, env) {
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFC")), "PBKDF2", false, ["deriveKey"])
+      .then(function (base) {
+        return crypto.subtle.deriveKey({ name: "PBKDF2", salt: unb64(env.salt), iterations: env.iter, hash: "SHA-256" },
+          base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+      });
+  }
+  function decryptWith(key, env) {
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(env.iv) }, key, unb64(env.ct))
+      .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+  }
+  function storedKey() {
+    var raw = null; try { raw = localStorage.getItem(KEY_STORE); } catch (e) {}
+    if (!raw) return Promise.resolve(null);
+    var k = JSON.parse(raw);
+    return crypto.subtle.importKey("raw", unb64(k.key), "AES-GCM", false, ["decrypt"]).then(function (key) { return { key: key, salt: k.salt }; });
+  }
+  function rememberKey(key, env) {
+    return crypto.subtle.exportKey("raw", key).then(function (raw) {
+      try { localStorage.setItem(KEY_STORE, JSON.stringify({ key: b64(new Uint8Array(raw)), salt: env.salt })); } catch (e) {}
+    });
+  }
+  function forgetKey() { try { localStorage.removeItem(KEY_STORE); } catch (e) {} }
+
+  function showLock(env, presetPassword) {
+    var lock = $("lock"), form = $("lock-form"), input = $("lock-pw"), err = $("lock-err"), btn = $("lock-btn");
+    $("msg").style.display = "none";
+    lock.classList.add("open");
+    setTimeout(function () { input.focus(); }, 50);
+    function attempt(pw, remember) {
+      err.textContent = ""; btn.disabled = true; btn.textContent = "פותח…";
+      return deriveKey(pw, env).then(function (key) {
+        return decryptWith(key, env).then(function (data) {
+          return (remember ? rememberKey(key, env) : Promise.resolve()).then(function () {
+            lock.classList.remove("open"); init(data);
+          });
+        });
+      }).catch(function () {
+        err.textContent = "הסיסמה לא נכונה. נסו שוב.";
+        input.select();
+      }).then(function () { btn.disabled = false; btn.textContent = "כניסה"; });
+    }
+    form.addEventListener("submit", function (e) { e.preventDefault(); if (input.value) attempt(input.value, $("lock-remember").checked); });
+    if (presetPassword) { input.value = presetPassword; attempt(presetPassword, true); }
+  }
+
+  function start() {
+    // A link like family_tree.html#pw=SECRET opens directly and remembers the device.
+    var presetPw = null;
+    if (/^#pw=/.test(location.hash)) {
+      presetPw = decodeURIComponent(location.hash.slice(4));
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    fetch(ENC_URL, { cache: "no-cache" }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (env) {
+      if (!env) { // no encrypted file: local development with the plaintext file
+        return fetch(DATA_URL, { cache: "no-cache" })
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(init);
+      }
+      if (!window.crypto || !crypto.subtle) throw new Error("הדפדפן לא תומך בפענוח. נסו דפדפן עדכני.");
+      $("logout").style.display = "";
+      return storedKey().then(function (sk) {
+        if (sk && sk.salt === env.salt && !presetPw) {
+          return decryptWith(sk.key, env).then(init).catch(function () { forgetKey(); showLock(env); });
+        }
+        showLock(env, presetPw);
+      });
+    }).catch(function (e) {
+      var m = $("msg"); m.className = "err";
+      m.textContent = "לא ניתן לטעון את הנתונים (" + e.message + "). " +
+        (location.protocol === "file:" ? "יש לפתוח את העמוד דרך שרת (GitHub Pages או python -m http.server), לא כקובץ מקומי." : "");
+    });
+  }
+  $("logout").addEventListener("click", function () { forgetKey(); location.replace(location.pathname); });
+  start();
+
+  function init(data) {
+    DATA = data;
+    BR = data.meta.branches || {};
+    data.people.forEach(function (p) { PEOPLE[p.id] = p; });
+    REL = data.relationships.filter(function (r) { return PEOPLE[r.from] && PEOPLE[r.to]; });
+    Object.keys(BR).forEach(function (b) { activeBranches[b] = true; });
+    if (data.meta.title) { $("title").textContent = data.meta.title; document.title = data.meta.title; }
+    if (data.meta.live_map_url) $("map-link").href = data.meta.live_map_url;
+    $("footer").textContent = data.people.length + " אנשים · " + REL.length + " קשרים · עודכן לאחרונה: " + (data.meta.last_updated || "—");
+    $("msg").style.display = "none";
+    buildChips();
+    buildFamilies();
+    render(true);
+    var hashId = decodeURIComponent(location.hash.slice(1));
+    if (PEOPLE[hashId]) focusPerson(hashId);
+  }
+
+  // ---------- Branch filter ----------
+  function buildChips() {
+    var wrap = $("chips");
+    Object.keys(BR).forEach(function (b) {
+      var c = el("button", { class: "chip on", style: "--c:" + BR[b].color, "data-b": b }, [el("span", { class: "dot" }), BR[b].label]);
+      c.addEventListener("click", function () {
+        activeBranches[b] = !activeBranches[b];
+        if (!Object.keys(activeBranches).some(function (k) { return activeBranches[k]; })) activeBranches[b] = true;
+        c.classList.toggle("on", activeBranches[b]);
+        syncFamilyButtons();
+        render(true);
+      });
+      wrap.appendChild(c);
+    });
+  }
+  // ---------- Family switch (groups of branches) ----------
+  var FAMILY_STORE = "familyTreeFamily.v1";
+  function setBranches(list) {
+    Object.keys(activeBranches).forEach(function (b) { activeBranches[b] = list.indexOf(b) !== -1; });
+    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (c) { c.classList.toggle("on", !!activeBranches[c.getAttribute("data-b")]); });
+  }
+  function syncFamilyButtons() {
+    var fams = (DATA.meta.families || {});
+    Array.prototype.forEach.call(document.querySelectorAll("#families button"), function (btn) {
+      var f = btn.getAttribute("data-f");
+      var list = f === "all" ? Object.keys(BR) : fams[f].branches;
+      var same = Object.keys(BR).every(function (b) { return !!activeBranches[b] === (list.indexOf(b) !== -1); });
+      btn.classList.toggle("on", same);
+      btn.setAttribute("aria-selected", same ? "true" : "false");
+    });
+  }
+  function chooseFamily(f, refit) {
+    var fams = DATA.meta.families || {};
+    if (f !== "all" && !fams[f]) f = "all";
+    setBranches(f === "all" ? Object.keys(BR) : fams[f].branches);
+    try { localStorage.setItem(FAMILY_STORE, f); } catch (e) {}
+    syncFamilyButtons();
+    if (refit !== false) render(true);
+  }
+  function buildFamilies() {
+    var fams = DATA.meta.families || {}, wrap = $("families"), keys = Object.keys(fams);
+    if (!keys.length) { wrap.style.display = "none"; return; }
+    keys.concat(["all"]).forEach(function (f) {
+      var b = el("button", { "data-f": f, role: "tab", text: f === "all" ? "הכל" : fams[f].label });
+      b.addEventListener("click", function () { chooseFamily(f); });
+      wrap.appendChild(b);
+    });
+    var saved = null; try { saved = localStorage.getItem(FAMILY_STORE); } catch (e) {}
+    // Phones start on one family (the whole tree is too small to read there).
+    chooseFamily(saved || (window.innerWidth < 760 ? keys[0] : "all"), false);
+  }
+
+  function visible(id) { var p = PEOPLE[id]; return p && activeBranches[p.branch]; }
+
+  // ---------- Helpers on relationships ----------
+  function relsOf(id) { return REL.filter(function (r) { return r.from === id || r.to === id; }); }
+  function parentsOf(id) { return REL.filter(function (r) { return r.type === "parent_child" && r.to === id; }); }
+  function marriageBetween(a, b) {
+    return REL.find(function (r) { return r.type === "marriage" && ((r.from === a && r.to === b) || (r.from === b && r.to === a)); });
+  }
+  function yearsText(p) {
+    var b = p.birth && p.birth.date, d = p.death && p.death.date;
+    if (!b && !d) return "";
+    if (b && d) return b + " – " + d;
+    if (b) return "נ׳ " + b;
+    return "נפ׳ " + d;
+  }
+  // Same, as DOM with each date isolated so "~1885–1886" or "1910" never get flipped by RTL.
+  function yearsNode(p) {
+    var b = p.birth && p.birth.date, d = p.death && p.death.date, n = el("div", { class: "yrs" });
+    function iso(t) { return el("bdi", { dir: "ltr", text: t }); }
+    if (b && d) { n.appendChild(iso(b)); n.appendChild(document.createTextNode(" – ")); n.appendChild(iso(d)); }
+    else if (b) { n.appendChild(document.createTextNode("נ׳ ")); n.appendChild(iso(b)); }
+    else if (d) { n.appendChild(document.createTextNode("נפ׳ ")); n.appendChild(iso(d)); }
+    return n;
+  }
+
+  // ---------- Layout (dagre, couples as one unit) ----------
+  var COUPLE_GAP = 34;
+  function computeLayout() {
+    var g = new dagre.graphlib.Graph({ multigraph: true });
+    g.setGraph({ rankdir: "TB", nodesep: 34, ranksep: 64, edgesep: 12, marginx: 50, marginy: 50 });
+    g.setDefaultEdgeLabel(function () { return {}; });
+
+    var ids = Object.keys(PEOPLE).filter(visible);
+    var unitOf = {}, units = {}, extraMarriages = [];
+    REL.forEach(function (r) {
+      if (r.type !== "marriage" || !visible(r.from) || !visible(r.to)) return;
+      if (unitOf[r.from] || unitOf[r.to]) { extraMarriages.push(r); return; }
+      var u = "u:" + r.id;
+      units[u] = { id: u, members: [r.from, r.to], rel: r };
+      unitOf[r.from] = u; unitOf[r.to] = u;
+    });
+    ids.forEach(function (id) { if (!unitOf[id]) { var u = "p:" + id; units[u] = { id: u, members: [id] }; unitOf[id] = u; } });
+    Object.keys(units).forEach(function (u) {
+      var n = units[u].members.length;
+      g.setNode(u, { width: n * NODE_W + (n - 1) * COUPLE_GAP, height: NODE_H });
+    });
+
+    var childEdges = []; // {parents:[...], couple: unitId|null, child}
+    ids.forEach(function (child) {
+      var ps = parentsOf(child).filter(function (r) { return visible(r.from); });
+      if (!ps.length) return;
+      var sameUnit = ps.length === 2 && unitOf[ps[0].from] === unitOf[ps[1].from] && units[unitOf[ps[0].from]].members.length === 2;
+      if (sameUnit) {
+        g.setEdge(unitOf[ps[0].from], unitOf[child], { weight: 4 }, "c:" + child);
+        childEdges.push({ couple: unitOf[ps[0].from], child: child, verified: ps.every(function (r) { return r.verified; }) });
+      } else ps.forEach(function (r) {
+        g.setEdge(unitOf[r.from], unitOf[child], { weight: 2 }, "c:" + r.id);
+        childEdges.push({ parent: r.from, child: child, verified: r.verified });
+      });
+    });
+
+    // Possible relatives: placed on the generation of "from", hung under from's parents when known.
+    var sideLinks = [];
+    REL.forEach(function (r) {
+      if ((r.type !== "possible_relative" && r.type !== "business") || !visible(r.from) || !visible(r.to)) return;
+      sideLinks.push(r);
+      if (r.type === "business") return;
+      var pp = parentsOf(r.from).filter(function (x) { return visible(x.from); });
+      if (pp.length && unitOf[pp[0].from] !== unitOf[r.to]) g.setEdge(unitOf[pp[0].from], unitOf[r.to], { weight: 1 }, "pr:" + r.id);
+      else if (unitOf[r.from] !== unitOf[r.to]) g.setEdge(unitOf[r.from], unitOf[r.to], { weight: 0 }, "pr:" + r.id);
+    });
+
+    dagre.layout(g);
+    var gw = g.graph().width, gh = g.graph().height;
+    var pos = {}, unitPos = {};
+    Object.keys(units).forEach(function (u) {
+      var d = g.node(u), cx = gw - d.x; // mirror for RTL
+      unitPos[u] = { x: cx, y: d.y };
+      var m = units[u].members;
+      if (m.length === 1) pos[m[0]] = { x: cx, y: d.y };
+      else { var off = (NODE_W + COUPLE_GAP) / 2; pos[m[0]] = { x: cx + off, y: d.y }; pos[m[1]] = { x: cx - off, y: d.y }; }
+    });
+    return { pos: pos, units: units, unitPos: unitPos, width: gw, height: gh, childEdges: childEdges, sideLinks: sideLinks, extraMarriages: extraMarriages };
+  }
+
+  // ---------- Render ----------
+  function render(refit) {
+    layout = computeLayout();
+    Array.prototype.slice.call(stage.querySelectorAll(".node, .edge-label")).forEach(function (n) { n.remove(); });
+    edgesSvg.innerHTML = "";
+    edgesSvg.setAttribute("width", layout.width);
+    edgesSvg.setAttribute("height", layout.height);
+    stage.style.width = layout.width + "px";
+    stage.style.height = layout.height + "px";
+    var P = layout.pos;
+    function path(d, cls) { edgesSvg.appendChild(svgEl("path", { d: d, class: cls })); }
+
+    // parent -> child elbows
+    layout.childEdges.forEach(function (e) {
+      var sx, sy;
+      if (e.couple) { sx = layout.unitPos[e.couple].x; sy = layout.unitPos[e.couple].y; }
+      else { sx = P[e.parent].x; sy = P[e.parent].y + NODE_H / 2; }
+      var c = P[e.child], ty = c.y - NODE_H / 2, my = ty - 22;
+      path("M" + sx + "," + sy + " L" + sx + "," + my + " L" + c.x + "," + my + " L" + c.x + "," + ty, "edge" + (e.verified ? "" : " unverified"));
+    });
+
+    // marriages: horizontal line between spouses with a dot
+    function marriageLine(r, a, b) {
+      var dir = b.x > a.x ? 1 : -1, x0 = a.x + dir * NODE_W / 2, x1 = b.x - dir * NODE_W / 2;
+      if (Math.abs(a.y - b.y) < 1) path("M" + x0 + "," + a.y + " L" + x1 + "," + b.y, "edge" + (r.verified ? "" : " unverified"));
+      else path("M" + a.x + "," + (a.y + NODE_H / 2) + " C" + a.x + "," + (a.y + 80) + " " + b.x + "," + (b.y + 80) + " " + b.x + "," + (b.y + NODE_H / 2), "edge" + (r.verified ? "" : " unverified"));
+      var dot = svgEl("circle", { cx: (x0 + x1) / 2, cy: (a.y + b.y) / 2, r: UNION_R, class: "union" + (r.verified ? "" : " unverified") });
+      if (r.date || r.place) { var t = svgEl("title", {}); t.textContent = "נישואין: " + [r.date, r.place].filter(Boolean).join(", "); dot.appendChild(t); }
+      edgesSvg.appendChild(dot);
+    }
+    Object.keys(layout.units).forEach(function (u) { var U = layout.units[u]; if (U.rel) marriageLine(U.rel, P[U.members[0]], P[U.members[1]]); });
+    layout.extraMarriages.forEach(function (r) { marriageLine(r, P[r.from], P[r.to]); });
+
+    // possible relatives / business ties: arcs above the cards
+    layout.sideLinks.forEach(function (r) {
+      var a = P[r.from], b = P[r.to], d;
+      if (Math.abs(a.y - b.y) < NODE_H) {
+        var ya = a.y - NODE_H / 2, yb = b.y - NODE_H / 2, lift = Math.min(70, 26 + Math.abs(a.x - b.x) * 0.06);
+        d = "M" + a.x + "," + ya + " C" + a.x + "," + (ya - lift) + " " + b.x + "," + (yb - lift) + " " + b.x + "," + yb;
+      } else {
+        var up = a.y > b.y, yA = up ? a.y - NODE_H / 2 : a.y + NODE_H / 2, yB = up ? b.y + NODE_H / 2 : b.y - NODE_H / 2, mid = (yA + yB) / 2;
+        d = "M" + a.x + "," + yA + " C" + a.x + "," + mid + " " + b.x + "," + mid + " " + b.x + "," + yB;
+      }
+      var sp = svgEl("path", { d: d, class: "edge side " + (r.type === "business" ? "business" : (r.verified ? "" : "unverified")), "data-a": r.from, "data-b": r.to });
+      edgesSvg.appendChild(sp);
+      if (r.type === "business") {
+        var lab = el("div", { class: "edge-label biz", text: "שותפות עסקית" });
+        lab.style.left = (a.x + b.x) / 2 + "px"; lab.style.top = (Math.min(a.y, b.y) - NODE_H / 2 - 22) + "px";
+        if (r.note) lab.title = r.note;
+        stage.appendChild(lab);
+      }
+    });
+
+    // person cards
+    Object.keys(P).forEach(function (id) {
+      var p = PEOPLE[id], color = (BR[p.branch] || {}).color || "#64748b";
+      var alt = (p.name_alt || []).filter(function (s) { return /[A-Za-zÀ-ž]/.test(s); })[0] || (p.name_alt || [])[0] || "";
+      var badges = el("div", { class: "badges" });
+      if (!p.verified) badges.appendChild(el("span", { class: "tag-lead", text: "כיוון פתוח / לבדיקה" }));
+      else if (p.open_leads && p.open_leads.length) badges.appendChild(el("span", { class: "leads", text: "🔍 " + p.open_leads.length + " כיוונים פתוחים" }));
+      if (p.documents && p.documents.length) badges.appendChild(el("span", { class: "docs", text: "📄 " + p.documents.length }));
+      var card = el("div", {
+        class: "node" + (p.verified ? "" : " unverified"), "data-id": id, style: "--c:" + color +
+          ";left:" + (P[id].x - NODE_W / 2) + "px;top:" + (P[id].y - NODE_H / 2) + "px;width:" + NODE_W + "px;height:" + NODE_H + "px",
+      }, [
+        el("div", { class: "nm", text: p.name_he }),
+        alt ? el("div", { class: "alt", text: alt }) : null,
+        yearsNode(p),
+        badges
+      ]);
+      card.addEventListener("mouseenter", function (ev) { showTip(id, ev); });
+      card.addEventListener("mousemove", moveTip);
+      card.addEventListener("mouseleave", hideTip);
+      stage.appendChild(card);
+    });
+
+    applyHighlight();
+    if (refit) fit();
+  }
+
+  function applyHighlight() {
+    Array.prototype.forEach.call(stage.querySelectorAll(".node"), function (n) {
+      var id = n.getAttribute("data-id");
+      n.classList.toggle("selected", id === selectedId);
+      n.classList.toggle("match", !!(matchIds && matchIds[id]));
+      n.classList.toggle("dim", !!(matchIds && !matchIds[id]));
+    });
+    Array.prototype.forEach.call(stage.querySelectorAll(".edge, .union, .edge-label"), function (n) {
+      n.classList.toggle("dim", !!matchIds);
+      var a = n.getAttribute("data-a"), b = n.getAttribute("data-b");
+      n.classList.toggle("hl", !!selectedId && (a === selectedId || b === selectedId));
+    });
+  }
+
+  // ---------- Hover tooltip: sources + documents ----------
+  var tip = $("tip");
+  function docLabel(d) { return d.title || d.file || d.url || ""; }
+  function showTip(id, ev) {
+    if (drag && drag.moved) return;
+    var p = PEOPLE[id]; tip.innerHTML = "";
+    tip.style.setProperty("--c", (BR[p.branch] || {}).color || "#64748b");
+    tip.appendChild(el("b", { text: p.name_he }));
+    tip.appendChild(el("div", { class: "t-h", text: "מסמכים" }));
+    tip.appendChild((p.documents && p.documents.length)
+      ? el("ul", null, p.documents.map(function (d) { return el("li", { text: docLabel(d) + (d.url ? " 🔗" : "") }); }))
+      : el("div", { class: "t-none", text: "טרם קושרו מסמכים" }));
+    tip.appendChild(el("div", { class: "t-h", text: "מקורות / אקטים" }));
+    tip.appendChild((p.sources && p.sources.length)
+      ? el("ul", null, p.sources.map(function (t) { return el("li", { text: t }); }))
+      : el("div", { class: "t-none", text: "אין" }));
+    tip.classList.add("show"); moveTip(ev);
+  }
+  function moveTip(ev) {
+    var w = tip.offsetWidth, h = tip.offsetHeight, x = ev.clientX - w - 16, y = ev.clientY + 16;
+    if (x < 8) x = ev.clientX + 16;
+    if (y + h > window.innerHeight - 8) y = ev.clientY - h - 16;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.classList.remove("show"); }
+
+  // ---------- Pan & zoom ----------
+  function applyView() { stage.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.k + ")"; }
+  function zoomAt(factor, cx, cy) {
+    var k = Math.max(0.05, Math.min(3, view.k * factor));
+    factor = k / view.k;
+    view.x = cx - (cx - view.x) * factor; view.y = cy - (cy - view.y) * factor; view.k = k;
+    applyView();
+  }
+  function fit() {
+    if (!layout) return;
+    var w = viewport.clientWidth, h = viewport.clientHeight;
+    var k = Math.min(w / layout.width, h / layout.height, 1.1) * 0.96;
+    view.k = Math.max(0.05, k);
+    view.x = (w - layout.width * view.k) / 2; view.y = Math.max(10, (h - layout.height * view.k) / 2);
+    applyView();
+  }
+  function centerOn(id, k) {
+    var n = layout && layout.pos[id]; if (!n) return;
+    view.k = k || Math.max(view.k, 0.9);
+    view.x = viewport.clientWidth / 2 - n.x * view.k;
+    view.y = viewport.clientHeight / 2 - n.y * view.k;
+    stage.style.transition = "transform .35s ease"; applyView();
+    setTimeout(function () { stage.style.transition = ""; }, 380);
+  }
+
+  function ensureVisible(id) {
+    var n = layout && layout.pos[id]; if (!n) return;
+    var sx = n.x * view.k + view.x, sy = n.y * view.k + view.y, m = 40;
+    var w = viewport.clientWidth, h = viewport.clientHeight, hw = NODE_W * view.k / 2;
+    if (sx - hw < m || sx + hw > w - m || sy < m || sy > h - m) centerOn(id, view.k);
+  }
+
+  viewport.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var r = viewport.getBoundingClientRect();
+    zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  var pointers = {}, drag = null, pinch = null;
+  viewport.addEventListener("pointerdown", function (e) {
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    viewport.setPointerCapture(e.pointerId);
+    var ids = Object.keys(pointers);
+    if (ids.length === 1) {
+      var card = e.target.closest && e.target.closest(".node");
+      drag = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false, nodeId: card ? card.getAttribute("data-id") : null };
+    } else if (ids.length === 2) {
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k };
+      if (drag) drag.moved = true;
+    }
+  });
+  viewport.addEventListener("pointermove", function (e) {
+    if (!pointers[e.pointerId]) return;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(pointers);
+    if (pinch && ids.length === 2) {
+      var a = pointers[ids[0]], b = pointers[ids[1]], r = viewport.getBoundingClientRect();
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      zoomAt((pinch.k * d / pinch.d) / view.k, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    } else if (drag) {
+      var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.moved && Math.hypot(dx, dy) > 5) { drag.moved = true; viewport.classList.add("dragging"); hideTip(); }
+      if (drag.moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
+    }
+  });
+  function endPointer(e) {
+    if (!pointers[e.pointerId]) return;
+    delete pointers[e.pointerId];
+    if (Object.keys(pointers).length < 2) pinch = null;
+    if (Object.keys(pointers).length === 0 && drag) {
+      if (!drag.moved && e.type === "pointerup") {
+        if (drag.nodeId) { var nid = drag.nodeId; selectPerson(nid); requestAnimationFrame(function () { ensureVisible(nid); }); } else closePanel();
+      }
+      drag = null; viewport.classList.remove("dragging");
+    }
+  }
+  viewport.addEventListener("pointerup", endPointer);
+  viewport.addEventListener("pointercancel", endPointer);
+  $("zin").addEventListener("click", function () { zoomAt(1.25, viewport.clientWidth / 2, viewport.clientHeight / 2); });
+  $("zout").addEventListener("click", function () { zoomAt(0.8, viewport.clientWidth / 2, viewport.clientHeight / 2); });
+  $("zfit").addEventListener("click", fit);
+  window.addEventListener("resize", function () { if (layout) applyView(); });
+
+  // ---------- Side panel ----------
+  function personLink(id) {
+    var p = PEOPLE[id];
+    var a = el("span", { class: "rel-link", text: p.name_he });
+    a.addEventListener("click", function () { focusPerson(id); });
+    return a;
+  }
+  function section(title, body) { return el("section", null, [el("h3", { text: title }), body]); }
+  function list(items, cls) {
+    if (!items || !items.length) return el("div", { class: "empty", text: "אין" });
+    return el("ul", cls ? { class: cls } : null, items.map(function (t) { return el("li", { text: t }); }));
+  }
+
+  function selectPerson(id) {
+    selectedId = id;
+    history.replaceState(null, "", "#" + encodeURIComponent(id));
+    renderPanel(id);
+    applyHighlight();
+  }
+  function focusPerson(id) {
+    var p = PEOPLE[id]; if (!p) return;
+    if (!activeBranches[p.branch]) {
+      activeBranches[p.branch] = true;
+      var chip = document.querySelector('.chip[data-b="' + p.branch + '"]'); if (chip) chip.classList.add("on");
+      syncFamilyButtons();
+      render(false);
+    }
+    selectPerson(id);
+    requestAnimationFrame(function () { centerOn(id); });
+  }
+  function closePanel() {
+    selectedId = null; $("panel").classList.remove("open");
+    history.replaceState(null, "", location.pathname + location.search);
+    applyHighlight();
+  }
+
+  function renderPanel(id) {
+    var p = PEOPLE[id], b = BR[p.branch] || { label: p.branch, color: "#64748b" };
+    var panel = $("panel"); panel.innerHTML = ""; panel.style.setProperty("--c", b.color);
+    var close = el("button", { class: "p-close", title: "סגירה", text: "✕" });
+    close.addEventListener("click", closePanel);
+
+    panel.appendChild(el("div", { class: "p-head" }, [
+      close,
+      el("h2", { text: p.name_he }),
+      (p.name_alt && p.name_alt.length) ? el("div", { class: "p-alt", text: p.name_alt.join(" · ") }) : null,
+      el("span", { class: "p-branch", text: b.label }),
+      el("span", { class: "p-status" + (p.verified ? "" : " no"), text: p.verified ? "✓ מאומת" : "כיוון פתוח / לבדיקה" })
+    ]));
+
+    // dates
+    var dl = el("dl");
+    function row(k, v) {
+      if (!v || (Array.isArray(v) && !v.length)) return;
+      var dd = el("dd");
+      (Array.isArray(v) ? v : [v]).forEach(function (part, i) {
+        if (i) dd.appendChild(document.createTextNode(" · "));
+        dd.appendChild(el("bdi", { text: part }));
+      });
+      dl.appendChild(el("dt", { text: k })); dl.appendChild(dd);
+    }
+    function dp(x) { return x ? [x.date, x.place].filter(Boolean) : []; }
+    row("לידה", dp(p.birth));
+    REL.filter(function (r) { return r.type === "marriage" && (r.from === id || r.to === id) && (r.date || r.place); })
+      .forEach(function (r) {
+        var other = PEOPLE[r.from === id ? r.to : r.from];
+        row("נישואין", [r.date, r.place, "עם " + other.name_he].filter(Boolean).concat(r.sources || []));
+      });
+    row("פטירה", dp(p.death));
+    panel.appendChild(section("תאריכים", dl.children.length ? dl : el("div", { class: "empty", text: "לא ידוע" })));
+
+    panel.appendChild(section("מקומות", list(p.places)));
+    panel.appendChild(section("תקציר ביוגרפי", p.bio ? el("p", { text: p.bio }) : el("div", { class: "empty", text: "אין" })));
+
+    // relationships
+    var relBox = el("div");
+    var groups = [
+      ["הורים", REL.filter(function (r) { return r.type === "parent_child" && r.to === id; }), "from"],
+      ["בני זוג", REL.filter(function (r) { return r.type === "marriage" && (r.from === id || r.to === id); }), null],
+      ["ילדים", REL.filter(function (r) { return r.type === "parent_child" && r.from === id; }), "to"],
+      ["קשרים נוספים", REL.filter(function (r) { return (r.type === "possible_relative" || r.type === "business") && (r.from === id || r.to === id); }), null]
+    ];
+    groups.forEach(function (g) {
+      if (!g[1].length) return;
+      var line = el("div", { class: "rel-row" }, [el("span", { class: "k", text: g[0] + ": " })]);
+      g[1].forEach(function (r, i) {
+        var other = g[2] ? r[g[2]] : (r.from === id ? r.to : r.from);
+        if (i) line.appendChild(document.createTextNode(", "));
+        line.appendChild(personLink(other));
+        if (r.type === "business") line.appendChild(document.createTextNode(" (שותפות עסקית)"));
+        if (!r.verified) { line.appendChild(document.createTextNode(" ")); line.appendChild(el("span", { class: "tag-lead", text: "כיוון פתוח / לבדיקה", title: r.note || "" })); }
+      });
+      relBox.appendChild(line);
+    });
+    if (relBox.children.length) panel.appendChild(section("קשרים משפחתיים", relBox));
+
+    var docs = p.documents || [];
+    panel.appendChild(section("מסמכים", docs.length ? el("ul", null, docs.map(function (d) {
+      var safe = d.url && /^https:\/\//.test(d.url);
+      return el("li", null, [
+        safe ? el("a", { class: "doc-link", href: d.url, target: "_blank", rel: "noopener", text: docLabel(d) }) : el("span", { text: docLabel(d) }),
+        d.file && d.title ? el("div", { class: "doc-file", text: d.file }) : null
+      ]);
+    })) : el("div", { class: "empty", text: "טרם קושרו מסמכים" })));
+    panel.appendChild(section("מקורות ומספרי אקט / ארכיון", list(p.sources)));
+    var leads = section("כיוונים פתוחים לבדיקה", list(p.open_leads));
+    if (p.open_leads && p.open_leads.length) leads.lastChild.className = "leads-box";
+    panel.appendChild(leads);
+    panel.appendChild(el("section", null, [el("div", { class: "empty", text: "מזהה: " + p.id })]));
+
+    panel.classList.add("open");
+    panel.scrollTop = 0;
+  }
+
+  // ---------- Search ----------
+  var searchInput = $("search"), resultsBox = $("search-results"), activeIdx = -1, lastResults = [];
+  function haystack(p) {
+    return [p.name_he].concat(p.name_alt || [], p.places || [],
+      p.birth ? [p.birth.date, p.birth.place] : [], p.death ? [p.death.date, p.death.place] : [])
+      .filter(Boolean).join(" | ").toLowerCase();
+  }
+  function norm(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  searchInput.addEventListener("input", function () {
+    var q = searchInput.value.trim();
+    resultsBox.innerHTML = ""; activeIdx = -1;
+    if (!q) { matchIds = null; lastResults = []; resultsBox.classList.remove("open"); applyHighlight(); return; }
+    var nq = norm(q);
+    lastResults = DATA.people.filter(function (p) { return norm(haystack(p)).indexOf(nq) !== -1; });
+    matchIds = {}; lastResults.forEach(function (p) { matchIds[p.id] = true; });
+    if (!lastResults.length) resultsBox.appendChild(el("div", { class: "sr-empty", text: "לא נמצאו תוצאות" }));
+    lastResults.slice(0, 30).forEach(function (p, i) {
+      var it = el("div", { class: "sr-item", role: "option" }, [
+        p.name_he,
+        el("small", { text: [(BR[p.branch] || {}).label, yearsText(p), (p.places || [])[0]].filter(Boolean).join(" · ") })
+      ]);
+      it.addEventListener("mousedown", function (ev) { ev.preventDefault(); pick(i); });
+      resultsBox.appendChild(it);
+    });
+    resultsBox.classList.add("open");
+    applyHighlight();
+  });
+  function pick(i) {
+    var p = lastResults[i]; if (!p) return;
+    resultsBox.classList.remove("open");
+    focusPerson(p.id);
+  }
+  searchInput.addEventListener("keydown", function (e) {
+    var items = resultsBox.querySelectorAll(".sr-item");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      activeIdx = Math.max(0, Math.min(items.length - 1, activeIdx + (e.key === "ArrowDown" ? 1 : -1)));
+      Array.prototype.forEach.call(items, function (n, i) { n.classList.toggle("active", i === activeIdx); });
+    } else if (e.key === "Enter") { pick(activeIdx < 0 ? 0 : activeIdx); }
+    else if (e.key === "Escape") { searchInput.value = ""; searchInput.dispatchEvent(new Event("input")); searchInput.blur(); }
+  });
+  searchInput.addEventListener("blur", function () { setTimeout(function () { resultsBox.classList.remove("open"); }, 120); });
+  searchInput.addEventListener("focus", function () { if (searchInput.value.trim()) resultsBox.classList.add("open"); });
+})();
+</script>
+</body>
+</html>
