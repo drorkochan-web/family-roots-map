@@ -8,7 +8,8 @@
 |---|---|
 | `family_data.json` | מקור האמת היחיד: אנשים (`people`) וקשרים (`relationships`). **לא נמצא בריפו** (מוחרג ב-`.gitignore`). עותק נשמר בתיקיית הדרייב. |
 | `family_data.enc.json` | אותם נתונים, מוצפנים (AES-256-GCM, מפתח מהסיסמה ב-PBKDF2). זה מה שמתפרסם. |
-| `tools/crypt.mjs` | הצפנה / פענוח. הסיסמה עוברת רק במשתנה סביבה `FAMILY_TREE_PASSWORD`. |
+| `docs/*.bin` | הסריקות, מוצפנות באותה סיסמה. קובץ PDF נשמר כתמונות עמודים, כדי שייפתח בכל טלפון. |
+| `tools/crypt.mjs` | הצפנה / פענוח של הנתונים והסריקות. הסיסמה עוברת רק במשתנה סביבה `FAMILY_TREE_PASSWORD`. |
 | `family_tree.html` | תצוגה בלבד. טוען את ה-JSON בזמן ריצה. **אין להוסיף בו נתונים.** |
 | `lib/dagre.min.js` | ספריית פריסת הגרף (MIT), מוטמעת בריפו כדי לא להיות תלויים ב-CDN. |
 | `UPDATE_PROTOCOL.md` | המסמך הזה. |
@@ -25,6 +26,7 @@
 
 ## מקור האמת בדרייב
 
+- **המסמך המסכם של כל משפחה** (קובץ Word ‏`.docx` בתיקיית המשפחה, נערך ב-Google Docs כ-DOCX) הוא מקור העבודה. קובצי `.gdoc` אי אפשר לקרוא מהמחשב.
 - **המסמך המסכם של כל משפחה** בדרייב הוא מקור העבודה של דרור. השינויים שם הם מה שמושווה מול `family_data.json`.
 - **קבצי הסריקות** משמשים לאימות (`verified: true`) ולמילוי `sources` ו-`documents`.
 - העדכון **לא קורה אוטומטית**. העץ משתנה רק כשמבקשים "עדכן מהדרייב" ועוברים את השלבים למטה.
@@ -79,10 +81,11 @@
    ```bash
    python3 -c "import json; d=json.load(open('family_data.json')); ids={p['id'] for p in d['people']}; assert len(ids)==len(d['people']), 'duplicate id'; [(_ for _ in ()).throw(AssertionError(r['id'])) for r in d['relationships'] if r['from'] not in ids or r['to'] not in ids]; print('OK', len(ids), 'people,', len(d['relationships']), 'relationships')"
    ```
-3. להצפין מחדש:
+3. להצפין מחדש את הנתונים ואת הסריקות (צריך `pdftoppm`/`pdfinfo` מחבילת poppler-utils). את קבצי הסריקה מעתיקים קודם מתיקיית הדרייב לתיקייה מקומית עם אותו מבנה (`נאמני/…`, `קוכן/…`):
    ```bash
-   FAMILY_TREE_PASSWORD='...' node tools/crypt.mjs encrypt family_data.json family_data.enc.json
+   FAMILY_TREE_PASSWORD='...' node tools/crypt.mjs build family_data.json "<עותק מקומי של תיקיית הדרייב>"
    ```
+   סריקה שלא השתנתה לא מוצפנת מחדש. סריקה שהוסרה מהנתונים נמחקת מ-`docs/`.
 4. לפתוח את העמוד מקומית ולוודא שהוא נטען בלי שגיאות:
    ```bash
    python3 -m http.server 8000   # ואז http://localhost:8000/family_tree.html
