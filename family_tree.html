@@ -168,7 +168,29 @@
   #tip ul { margin: 2px 0 0; padding-inline-start: 16px; }
   #tip .t-none { color: #64748b; }
   .node .docs { font-size: 10.5px; color: #334155; font-weight: 700; }
-  .doc-link { color: #1d4ed8; }
+  .doc-list { display: flex; flex-direction: column; gap: 6px; }
+  .doc-btn {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: right; font: inherit; font-size: 14px;
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 8px; padding: 8px 10px; cursor: pointer; text-decoration: none;
+  }
+  .doc-btn:hover { background: #dbeafe; }
+  .doc-btn.off { background: #f8fafc; border-color: #e2e8f0; color: var(--muted); cursor: default; }
+  .doc-ico { font-size: 18px; }
+  #viewer { position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,.8); display: none; padding: 2vh 2vw; }
+  #viewer.open { display: flex; }
+  .v-box { background: #fff; border-radius: 12px; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .v-head { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+  #v-title { flex: 1; font-weight: 700; font-size: 16px; }
+  .v-head a { color: #1d4ed8; cursor: pointer; }
+  .v-head a:not([href]) { display: none; }
+  #v-close { border: none; background: #e2e8f0; border-radius: 50%; width: 34px; height: 34px; font-size: 16px; cursor: pointer; }
+  #v-body { flex: 1; overflow: auto; background: #1e293b; display: flex; align-items: flex-start; justify-content: center; }
+  #v-body img { display: block; cursor: zoom-out; max-width: none; }
+  #v-body img.fit { max-width: 100%; max-height: 100%; margin: auto; cursor: zoom-in; object-fit: contain; }
+  #v-body.multi { flex-direction: column; align-items: center; gap: 12px; padding: 12px; }
+  #v-body img.page { width: min(100%, 900px); height: auto; background: #fff; }
+  .v-loading { color: #e2e8f0; margin: auto; font-size: 17px; }
+  .v-loading.err { color: #fecaca; }
   .doc-file { color: var(--muted); font-size: 12px; unicode-bidi: plaintext; }
   #lock {
     position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center;
@@ -272,6 +294,18 @@
   <aside id="panel" aria-live="polite"></aside>
 </div>
 
+<div id="viewer" role="dialog" aria-modal="true" aria-labelledby="v-title">
+  <div class="v-box">
+    <div class="v-head">
+      <div id="v-title"></div>
+      <a id="v-open" target="_blank" rel="noopener">פתיחה בחלון חדש</a>
+      <a id="v-dl">הורדה</a>
+      <button id="v-close" type="button" title="סגירה">✕</button>
+    </div>
+    <div id="v-body"></div>
+  </div>
+</div>
+
 <footer id="footer"></footer>
 
 <script src="lib/dagre.min.js"></script>
@@ -283,6 +317,7 @@
   var ENC_URL = "family_data.enc.json";   // encrypted data (what is published)
   var DATA_URL = "family_data.json";      // plaintext, used only for local work (not in the repo)
   var KEY_STORE = "familyTreeKey.v1";
+  var DOC_KEY = null;                     // AES key kept in memory after unlock, used to open scanned documents
   var NODE_W = 196, NODE_H = 84, UNION_R = 6;
   var REL_LABEL = { parent_child: "הורה–ילד", marriage: "נישואין", possible_relative: "קרבה משוערת", business: "קשר עסקי" };
 
@@ -349,6 +384,7 @@
       err.textContent = ""; btn.disabled = true; btn.textContent = "פותח…";
       return deriveKey(pw, env).then(function (key) {
         return decryptWith(key, env).then(function (data) {
+          DOC_KEY = key;
           return (remember ? rememberKey(key, env) : Promise.resolve()).then(function () {
             lock.classList.remove("open"); init(data);
           });
@@ -382,7 +418,8 @@
       $("logout").style.display = "";
       return storedKey().then(function (sk) {
         if (sk && sk.salt === env.salt && !presetPw) {
-          return decryptWith(sk.key, env).then(init).catch(function () { forgetKey(); showLock(env); });
+          return decryptWith(sk.key, env).then(function (data) { DOC_KEY = sk.key; init(data); })
+            .catch(function () { forgetKey(); showLock(env); });
         }
         showLock(env, presetPw);
       });
@@ -653,12 +690,13 @@
     tip.appendChild(el("b", { text: p.name_he }));
     tip.appendChild(el("div", { class: "t-h", text: "מסמכים" }));
     tip.appendChild((p.documents && p.documents.length)
-      ? el("ul", null, p.documents.map(function (d) { return el("li", { text: docLabel(d) + (d.url ? " 🔗" : "") }); }))
+      ? el("ul", null, p.documents.map(function (d) { return el("li", { text: docLabel(d) }); }))
       : el("div", { class: "t-none", text: "טרם קושרו מסמכים" }));
     tip.appendChild(el("div", { class: "t-h", text: "מקורות / אקטים" }));
     tip.appendChild((p.sources && p.sources.length)
       ? el("ul", null, p.sources.map(function (t) { return el("li", { text: t }); }))
       : el("div", { class: "t-none", text: "אין" }));
+    if (p.documents && p.documents.some(function (d) { return d.enc || d.pages; })) tip.appendChild(el("div", { class: "t-h", text: "לחיצה על הכרטיס ← צפייה במסמכים" }));
     tip.classList.add("show"); moveTip(ev);
   }
   function moveTip(ev) {
@@ -668,6 +706,53 @@
     tip.style.left = x + "px"; tip.style.top = y + "px";
   }
   function hideTip() { tip.classList.remove("show"); }
+
+  // ---------- Document viewer (decrypts scans in the browser) ----------
+  var docCache = {};
+  function decryptFile(path, mime) {
+    if (docCache[path]) return Promise.resolve(docCache[path]);
+    return fetch(path).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })
+      .then(function (buf) {
+        var u8 = new Uint8Array(buf);
+        return crypto.subtle.decrypt({ name: "AES-GCM", iv: u8.slice(0, 12) }, DOC_KEY, u8.slice(12));
+      })
+      .then(function (pt) { return (docCache[path] = URL.createObjectURL(new Blob([pt], { type: mime }))); });
+  }
+  var viewToken = 0;
+  function openDoc(d) {
+    var v = $("viewer"), body = $("v-body"), token = ++viewToken;
+    var files = d.pages || [d.enc];
+    $("v-title").textContent = docLabel(d);
+    body.innerHTML = ""; body.className = files.length > 1 ? "multi" : "";
+    var loading = el("div", { class: "v-loading", text: "פותח את המסמך…" });
+    body.appendChild(loading);
+    $("v-open").removeAttribute("href"); $("v-dl").removeAttribute("href");
+    v.classList.add("open");
+    // Pages are decrypted one after another and appear as they are ready.
+    files.reduce(function (chain, path, i) {
+      return chain.then(function () {
+        if (token !== viewToken) return;
+        return decryptFile(path, d.mime).then(function (url) {
+          if (token !== viewToken) return;
+          if (loading.parentNode) loading.remove();
+          var img = el("img", { src: url, alt: docLabel(d) + (files.length > 1 ? " – עמוד " + (i + 1) : ""), class: files.length > 1 ? "page" : "fit" });
+          if (files.length === 1) {
+            img.addEventListener("click", function () { img.classList.toggle("fit"); });
+            $("v-open").href = url;
+            $("v-dl").href = url; $("v-dl").download = (d.file || docLabel(d)).split("/").pop();
+          }
+          body.appendChild(img);
+        });
+      });
+    }, Promise.resolve()).catch(function (e) {
+      if (token !== viewToken) return;
+      body.appendChild(el("div", { class: "v-loading err", text: "לא ניתן לפתוח את המסמך (" + e.message + ")" }));
+    });
+  }
+  function closeDoc() { viewToken++; $("viewer").classList.remove("open"); $("v-body").innerHTML = ""; }
+  $("v-close").addEventListener("click", closeDoc);
+  $("viewer").addEventListener("click", function (e) { if (e.target.id === "viewer") closeDoc(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("viewer").classList.contains("open")) closeDoc(); });
 
   // ---------- Pan & zoom ----------
   function applyView() { stage.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.k + ")"; }
@@ -850,12 +935,20 @@
     if (relBox.children.length) panel.appendChild(section("קשרים משפחתיים", relBox));
 
     var docs = p.documents || [];
-    panel.appendChild(section("מסמכים", docs.length ? el("ul", null, docs.map(function (d) {
-      var safe = d.url && /^https:\/\//.test(d.url);
-      return el("li", null, [
-        safe ? el("a", { class: "doc-link", href: d.url, target: "_blank", rel: "noopener", text: docLabel(d) }) : el("span", { text: docLabel(d) }),
-        d.file && d.title ? el("div", { class: "doc-file", text: d.file }) : null
-      ]);
+    panel.appendChild(section("מסמכים", docs.length ? el("div", { class: "doc-list" }, docs.map(function (d) {
+      var safe = d.url && /^https:\/\//.test(d.url), node;
+      if ((d.enc || d.pages) && DOC_KEY) {
+        node = el("button", { class: "doc-btn", type: "button" }, [
+          el("span", { class: "doc-ico", text: d.pages ? "📑" : "🖼️" }),
+          el("span", { class: "doc-t", text: docLabel(d) + (d.pages && d.pages.length > 1 ? " (" + d.pages.length + " עמ')" : "") })
+        ]);
+        node.addEventListener("click", function () { openDoc(d); });
+      } else if (safe) {
+        node = el("a", { class: "doc-btn", href: d.url, target: "_blank", rel: "noopener" }, [el("span", { class: "doc-ico", text: "🔗" }), el("span", { class: "doc-t", text: docLabel(d) })]);
+      } else {
+        node = el("div", { class: "doc-btn off" }, [el("span", { class: "doc-ico", text: "📁" }), el("span", { class: "doc-t", text: docLabel(d) + " (בדרייב בלבד)" })]);
+      }
+      return node;
     })) : el("div", { class: "empty", text: "טרם קושרו מסמכים" })));
     panel.appendChild(section("מקורות ומספרי אקט / ארכיון", list(p.sources)));
     var leads = section("כיוונים פתוחים לבדיקה", list(p.open_leads));
