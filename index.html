@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>מפת שורשים: משפחות נאמני (ארליכמן–גוטוויין) וקוכן (קוכן–ספירשטיין)</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -241,7 +241,7 @@
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
     const BRANCHES = {
       erlichman: { label: "נאמני – ארליכמן", color: "#2563eb" },
@@ -415,4 +415,145 @@
         name: "ישראל (משפחת קוכן)",
         years: "1930s–1982",
         lat: 32.0750, lng: 34.7700,
-        desc: "נישואי ברנרד (בניק) קוכן לאסתר ספירשטיין והקמת המשפחה; פטירת ברנרד ב-198
+        desc: "נישואי ברנרד (בניק) קוכן לאסתר ספירשטיין והקמת המשפחה; פטירת ברנרד ב-1982."
+      },
+
+      // --- קוכן: ספירשטיין (סגול) ---
+      {
+        branch: "sapir",
+        name: "ורשה – בית הספר לאחיות (Szkoła Pielęgniarstwa), פולין",
+        years: "1935",
+        lat: 52.2319, lng: 20.9678,
+        desc: "הכשרתה של אסתר ספירשטיין כאחות מוסמכת (בחינה 14.05.1935, דיפלומה L.799 מ-31.05.1935 מטעם Ministerstwo Opieki Społecznej)."
+      },
+      {
+        branch: "sapir",
+        name: "תל אביב – ההסתדרות / ארגון האחיות, ישראל",
+        years: "1937+",
+        lat: 32.0880, lng: 34.7920,
+        desc: "עליית אסתר ספירשטיין (1937), חברות בהסתדרות/מועצת פועלי ת\"א (פנקס 438791) ובארגון הארצי של האחיות (מס' 4312)."
+      }
+    ];
+
+    const map = L.map("map", { zoomControl: true }).setView([47.5, 22.5], 5);
+
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      maxZoom: 19
+    }).addTo(map);
+
+    const activeBranches = new Set(Object.keys(BRANCHES));
+    const markers = [];
+
+    function makeIcon(color) {
+      return L.divIcon({
+        className: "custom-pin",
+        html: `<div style="
+          width: 16px; height: 16px;
+          background: ${color};
+          border: 2.5px solid #ffffff;
+          border-radius: 50%;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+        "></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+        popupAnchor: [0, -10]
+      });
+    }
+
+    PLACES.forEach((p, idx) => {
+      const b = BRANCHES[p.branch];
+      const marker = L.marker([p.lat, p.lng], { icon: makeIcon(b.color) });
+      marker.bindPopup(`
+        <div>
+          <span class="popup-badge" style="background:${b.color}">${b.label}</span>
+          <h3 class="popup-title">${p.name}</h3>
+          <div class="popup-years">שנים: ${p.years}</div>
+          <p class="popup-desc">${p.desc}</p>
+        </div>
+      `);
+      marker.addTo(map);
+      markers.push({ place: p, marker, idx });
+    });
+
+    function buildLegend() {
+      const el = document.getElementById("legend");
+      el.innerHTML = "";
+      Object.entries(BRANCHES).forEach(([key, b]) => {
+        const label = document.createElement("label");
+        label.className = "legend-item";
+        label.innerHTML = `
+          <input type="checkbox" checked data-branch="${key}" />
+          <span class="dot" style="background:${b.color}"></span>
+          <span>${b.label}</span>
+        `;
+        label.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) activeBranches.add(key);
+          else activeBranches.delete(key);
+          renderListAndMarkers();
+        });
+        el.appendChild(label);
+      });
+    }
+
+    function renderListAndMarkers() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const list = document.getElementById("places-list");
+      list.innerHTML = "";
+
+      markers.forEach(({ place, marker }) => {
+        const matchesBranch = activeBranches.has(place.branch);
+        const matchesQuery = !q ||
+          place.name.toLowerCase().includes(q) ||
+          place.desc.toLowerCase().includes(q) ||
+          place.years.toLowerCase().includes(q);
+
+        if (matchesBranch && matchesQuery) {
+          if (!map.hasLayer(marker)) marker.addTo(map);
+          const b = BRANCHES[place.branch];
+          const card = document.createElement("div");
+          card.className = "place-card";
+          card.innerHTML = `
+            <div class="place-card-header">
+              <span class="dot" style="background:${b.color}"></span>
+              <span>${place.name}</span>
+            </div>
+            <div class="place-card-meta">${b.label} • ${place.years}</div>
+            <div class="place-card-desc">${place.desc}</div>
+          `;
+          card.onclick = () => {
+            map.setView([place.lat, place.lng], Math.max(map.getZoom(), 11), { animate: true });
+            marker.openPopup();
+          };
+          list.appendChild(card);
+        } else {
+          if (map.hasLayer(marker)) map.removeLayer(marker);
+        }
+      });
+    }
+
+    function fitAll() {
+      const visible = markers.filter(m => map.hasLayer(m.marker)).map(m => m.marker.getLatLng());
+      if (visible.length) map.fitBounds(L.latLngBounds(visible).pad(0.15));
+    }
+    function focusEurope() {
+      map.setView([49.8, 19.5], 6, { animate: true });
+    }
+    function focusIsrael() {
+      map.setView([31.9, 34.8], 9, { animate: true });
+    }
+    function focusLviv() {
+      map.setView([49.845, 24.026], 14, { animate: true });
+    }
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("collapsed");
+      setTimeout(() => map.invalidateSize(), 260);
+    }
+
+    document.getElementById("search").addEventListener("input", renderListAndMarkers);
+    buildLegend();
+    renderListAndMarkers();
+    fitAll();
+  </script>
+</body>
+</html>
