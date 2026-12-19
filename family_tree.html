@@ -152,6 +152,8 @@
   #panel p { margin: 0; font-size: 14px; line-height: 1.6; }
   #panel .leads-box { background: var(--lead-bg); border: 1px dashed var(--lead); border-radius: 8px; padding: 8px 10px; }
   #panel .leads-box li { color: #78350f; }
+  .map-place { text-decoration: none; font-size: 13px; opacity: .75; }
+  .map-place:hover { opacity: 1; }
   .rel-link { color: #1d4ed8; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .rel-row { font-size: 14px; margin-bottom: 4px; }
   .rel-row .k { color: var(--muted); }
@@ -909,7 +911,13 @@
     row("פטירה", dp(p.death));
     panel.appendChild(section("תאריכים", dl.children.length ? dl : el("div", { class: "empty", text: "לא ידוע" })));
 
-    panel.appendChild(section("מקומות", list(p.places)));
+    // Each place links to the live map, searching the place's main name (map entries are "עברית (Latin)").
+    var mapUrl = (DATA.meta.live_map_url || "index.html").split("#")[0];
+    panel.appendChild(section("מקומות", (p.places && p.places.length) ? el("ul", null, p.places.map(function (pl) {
+      var term = pl.replace(/\s*\(.*$/, "").split(",")[0].trim() || pl;
+      var a = el("a", { class: "map-place", href: mapUrl + "?q=" + encodeURIComponent(term), target: "_blank", rel: "noopener", title: "הצג במפה", text: "📍" });
+      return el("li", null, [el("bdi", { text: pl }), document.createTextNode(" "), a]);
+    })) : el("div", { class: "empty", text: "אין" })));
     panel.appendChild(section("תקציר ביוגרפי", p.bio ? el("p", { text: p.bio }) : el("div", { class: "empty", text: "אין" })));
 
     // relationships

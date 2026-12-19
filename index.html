@@ -361,8 +361,13 @@
         markers.push({ place: { ...p, lat, lng }, marker, idx });
       });
       document.getElementById("data-status").textContent = statusText;
+      // ?q=<place> (used by the family tree's "show on map" links) pre-fills the search.
+      const initialQuery = new URLSearchParams(location.search).get("q");
+      if (initialQuery) document.getElementById("search").value = initialQuery;
       renderListAndMarkers();
-      fitAll();
+      const shown = markers.filter(({ marker }) => map.hasLayer(marker)).map(({ marker }) => marker.getLatLng());
+      if (initialQuery && shown.length) map.fitBounds(L.latLngBounds(shown).pad(0.4), { maxZoom: 9 });
+      else fitAll();
     }
 
     function parseCSV(text) {
