@@ -529,37 +529,49 @@
   }
 
   // ---------- Layout (dagre, couples as one unit) ----------
-  var COUPLE_GAP = 34;
-  function computeLayout() {
-    var g = new dagre.graphlib.Graph({ multigraph: true });
-    g.setGraph({ rankdir: "TB", nodesep: 34, ranksep: 64, edgesep: 12, marginx: 50, marginy: 50 });
-    g.setDefaultEdgeLabel(function () { return {}; });
+  // Couples (and a person with two spouses) form one unit so spouses stay side by side.
+  // dagre's ordering is heuristic, so several seeded node orders are tried and the one with the
+  // shortest parent-child lines wins. Results are cached per set of visible people (stable layout).
+  var COUPLE_GAP = 34, LAYOUT_TRIES = 400, LAYOUT_MIN_TRIES = 24, LAYOUT_BUDGET_MS = 1200, LAYOUT_MEMO = "familyTreeLayout.v1", layoutCache = {};
+  function hashStr(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function shuffled(arr, rand) { var a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
+  function computeLayout() {
     var ids = Object.keys(PEOPLE).filter(visible);
+    var key = ids.join("|");
+    if (layoutCache[key]) return layoutCache[key];
+
     var unitOf = {}, units = {}, extraMarriages = [];
     REL.forEach(function (r) {
       if (r.type !== "marriage" || !visible(r.from) || !visible(r.to)) return;
-      if (unitOf[r.from] || unitOf[r.to]) { extraMarriages.push(r); return; }
-      var u = "u:" + r.id;
-      units[u] = { id: u, members: [r.from, r.to], rel: r };
-      unitOf[r.from] = u; unitOf[r.to] = u;
+      var ua = unitOf[r.from], ub = unitOf[r.to];
+      if (!ua && !ub) {
+        var u = "u:" + r.id;
+        units[u] = { id: u, members: [r.from, r.to], rels: [r] };
+        unitOf[r.from] = u; unitOf[r.to] = u;
+        return;
+      }
+      // second spouse of someone already in a couple: join that unit on the shared spouse's side
+      var U = units[ua || ub], shared = ua ? r.from : r.to, other = ua ? r.to : r.from;
+      if (!(ua && ub) && U.members.length === 2 && (unitOf[other] === undefined)) {
+        if (U.members[0] === shared) U.members.unshift(other); else U.members.push(other);
+        U.rels.push(r); unitOf[other] = U.id;
+        return;
+      }
+      extraMarriages.push(r);
     });
-    ids.forEach(function (id) { if (!unitOf[id]) { var u = "p:" + id; units[u] = { id: u, members: [id] }; unitOf[id] = u; } });
-    Object.keys(units).forEach(function (u) {
-      var n = units[u].members.length;
-      g.setNode(u, { width: n * NODE_W + (n - 1) * COUPLE_GAP, height: NODE_H });
-    });
+    ids.forEach(function (id) { if (!unitOf[id]) { var u = "p:" + id; units[u] = { id: u, members: [id], rels: [] }; unitOf[id] = u; } });
 
-    var childEdges = []; // {parents:[...], couple: unitId|null, child}
+    var edges = [], childEdges = []; // childEdges: {pair:[a,b]} or {parent}, child
     ids.forEach(function (child) {
       var ps = parentsOf(child).filter(function (r) { return visible(r.from); });
       if (!ps.length) return;
-      var sameUnit = ps.length === 2 && unitOf[ps[0].from] === unitOf[ps[1].from] && units[unitOf[ps[0].from]].members.length === 2;
-      if (sameUnit) {
-        g.setEdge(unitOf[ps[0].from], unitOf[child], { weight: 4 }, "c:" + child);
-        childEdges.push({ couple: unitOf[ps[0].from], child: child, verified: ps.every(function (r) { return r.verified; }) });
+      if (ps.length === 2 && unitOf[ps[0].from] === unitOf[ps[1].from]) {
+        edges.push([unitOf[ps[0].from], unitOf[child], 4, "c:" + child]);
+        childEdges.push({ pair: [ps[0].from, ps[1].from], child: child, verified: ps.every(function (r) { return r.verified; }) });
       } else ps.forEach(function (r) {
-        g.setEdge(unitOf[r.from], unitOf[child], { weight: 2 }, "c:" + r.id);
+        edges.push([unitOf[r.from], unitOf[child], 2, "c:" + r.id]);
         childEdges.push({ parent: r.from, child: child, verified: r.verified });
       });
     });
@@ -571,21 +583,71 @@
       sideLinks.push(r);
       if (r.type === "business") return;
       var pp = parentsOf(r.from).filter(function (x) { return visible(x.from); });
-      if (pp.length && unitOf[pp[0].from] !== unitOf[r.to]) g.setEdge(unitOf[pp[0].from], unitOf[r.to], { weight: 1 }, "pr:" + r.id);
-      else if (unitOf[r.from] !== unitOf[r.to]) g.setEdge(unitOf[r.from], unitOf[r.to], { weight: 0 }, "pr:" + r.id);
+      if (pp.length && unitOf[pp[0].from] !== unitOf[r.to]) edges.push([unitOf[pp[0].from], unitOf[r.to], 1, "pr:" + r.id]);
+      else if (unitOf[r.from] !== unitOf[r.to]) edges.push([unitOf[r.from], unitOf[r.to], 0, "pr:" + r.id]);
     });
 
-    dagre.layout(g);
-    var gw = g.graph().width, gh = g.graph().height;
-    var pos = {}, unitPos = {};
-    Object.keys(units).forEach(function (u) {
-      var d = g.node(u), cx = gw - d.x; // mirror for RTL
-      unitPos[u] = { x: cx, y: d.y };
-      var m = units[u].members;
-      if (m.length === 1) pos[m[0]] = { x: cx, y: d.y };
-      else { var off = (NODE_W + COUPLE_GAP) / 2; pos[m[0]] = { x: cx + off, y: d.y }; pos[m[1]] = { x: cx - off, y: d.y }; }
-    });
-    return { pos: pos, units: units, unitPos: unitPos, width: gw, height: gh, childEdges: childEdges, sideLinks: sideLinks, extraMarriages: extraMarriages };
+    // Search within a time budget; the best seed found is remembered on this device so the
+    // layout is instant and stable on the next visit (and may keep improving).
+    var unitIds = Object.keys(units), best = null, started = Date.now(), memo = {};
+    var memoKey = hashStr(key + "#" + REL.length);
+    try { memo = JSON.parse(localStorage.getItem(LAYOUT_MEMO) || "{}") || {}; } catch (e) { memo = {}; }
+    var seeds = [], prev = memo[memoKey] || null, from = prev ? prev.next : 0, lastTried = from;
+    if (prev) seeds.push(prev.seed);
+    for (var t = from; t < LAYOUT_TRIES; t++) if (!prev || t !== prev.seed) seeds.push(t);
+    for (var i = 0; i < seeds.length; i++) {
+      if (i >= LAYOUT_MIN_TRIES && Date.now() - started > LAYOUT_BUDGET_MS) break;
+      var seed = seeds[i], rand = rng(seed * 7919 + 17);
+      var res = runDagre(seed ? shuffled(unitIds, rand) : unitIds, seed ? shuffled(edges, rand) : edges);
+      res.seed = seed; if (seed >= lastTried) lastTried = seed + 1;
+      if (!best || res.score < best.score - 1e-6) best = res;
+    }
+    memo[memoKey] = { seed: best.seed, next: Math.min(lastTried, LAYOUT_TRIES) };
+    try { localStorage.setItem(LAYOUT_MEMO, JSON.stringify(memo)); } catch (e) { /* private mode */ }
+    best.units = units; best.childEdges = childEdges; best.sideLinks = sideLinks; best.extraMarriages = extraMarriages;
+    layoutCache[key] = best;
+    return best;
+
+    function runDagre(order, edgeList) {
+      var g = new dagre.graphlib.Graph({ multigraph: true });
+      g.setGraph({ rankdir: "TB", nodesep: 34, ranksep: 64, edgesep: 12, marginx: 50, marginy: 50 });
+      g.setDefaultEdgeLabel(function () { return {}; });
+      order.forEach(function (u) { var n = units[u].members.length; g.setNode(u, { width: n * NODE_W + (n - 1) * COUPLE_GAP, height: NODE_H }); });
+      edgeList.forEach(function (e) { g.setEdge(e[0], e[1], { weight: e[2] }, e[3]); });
+      dagre.layout(g);
+      var gw = g.graph().width, gh = g.graph().height, ux = {}, pos = {};
+      unitIds.forEach(function (u) { var d = g.node(u); ux[u] = { x: gw - d.x, y: d.y }; }); // mirror for RTL
+      function parentX(id) {
+        var ps = parentsOf(id).filter(function (r) { return visible(r.from); });
+        if (!ps.length) return null;
+        return ps.reduce(function (s, r) { return s + ux[unitOf[r.from]].x; }, 0) / ps.length;
+      }
+      unitIds.forEach(function (u) {
+        var m = units[u].members.slice(), c = ux[u];
+        if (m.length > 1) { // first member is drawn on the right: put the end whose parents are further right there
+          var a = parentX(m[0]), b = parentX(m[m.length - 1]);
+          if ((a !== null && b !== null && a < b) || (a !== null && b === null && a < c.x) || (a === null && b !== null && b > c.x)) m.reverse();
+        }
+        var step = NODE_W + COUPLE_GAP, x0 = c.x + (m.length - 1) * step / 2;
+        m.forEach(function (id, i) { pos[id] = { x: x0 - i * step, y: c.y }; });
+      });
+      var score = 0;
+      ids.forEach(function (child) {
+        var ps = parentsOf(child).filter(function (r) { return visible(r.from); });
+        if (!ps.length) return;
+        var px = ps.reduce(function (s, r) { return s + pos[r.from].x; }, 0) / ps.length;
+        score += Math.abs(px - pos[child].x);
+      });
+      sideLinksDx();
+      function sideLinksDx() {
+        REL.forEach(function (r) {
+          if (r.type === "parent_child" || !visible(r.from) || !visible(r.to)) return;
+          score += 0.3 * Math.abs(pos[r.from].x - pos[r.to].x);
+        });
+      }
+      score += 0.05 * gw;
+      return { pos: pos, width: gw, height: gh, score: score };
+    }
   }
 
   // ---------- Render ----------
@@ -603,7 +665,7 @@
     // parent -> child elbows
     layout.childEdges.forEach(function (e) {
       var sx, sy;
-      if (e.couple) { sx = layout.unitPos[e.couple].x; sy = layout.unitPos[e.couple].y; }
+      if (e.pair) { var A = P[e.pair[0]], B = P[e.pair[1]]; sx = (A.x + B.x) / 2; sy = A.y; }
       else { sx = P[e.parent].x; sy = P[e.parent].y + NODE_H / 2; }
       var c = P[e.child], ty = c.y - NODE_H / 2, my = ty - 22;
       path("M" + sx + "," + sy + " L" + sx + "," + my + " L" + c.x + "," + my + " L" + c.x + "," + ty, "edge" + (e.verified ? "" : " unverified"));
@@ -618,7 +680,7 @@
       if (r.date || r.place) { var t = svgEl("title", {}); t.textContent = "נישואין: " + [r.date, r.place].filter(Boolean).join(", "); dot.appendChild(t); }
       edgesSvg.appendChild(dot);
     }
-    Object.keys(layout.units).forEach(function (u) { var U = layout.units[u]; if (U.rel) marriageLine(U.rel, P[U.members[0]], P[U.members[1]]); });
+    Object.keys(layout.units).forEach(function (u) { layout.units[u].rels.forEach(function (r) { marriageLine(r, P[r.from], P[r.to]); }); });
     layout.extraMarriages.forEach(function (r) { marriageLine(r, P[r.from], P[r.to]); });
 
     // possible relatives / business ties: arcs above the cards
