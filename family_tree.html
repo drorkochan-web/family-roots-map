@@ -125,6 +125,12 @@
   .node .yrs { font-size: 12px; color: #334155; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .node .badges { position: absolute; bottom: 5px; left: 8px; display: flex; gap: 4px; }
   .node .leads { font-size: 10.5px; color: var(--lead); font-weight: 700; }
+  .node.has-photo { padding-left: 68px; }
+  .node.has-photo .badges { left: 68px; }
+  .node .ph {
+    position: absolute; left: 8px; top: 15px; width: 54px; height: 54px; border-radius: 50%;
+    border: 2px solid var(--c); background: #e2e8f0 center / cover no-repeat; cursor: zoom-in;
+  }
 
   /* ---------- Side panel ---------- */
   #panel {
@@ -193,6 +199,10 @@
   #v-body img.page { width: min(100%, 900px); height: auto; background: #fff; }
   .v-loading { color: #e2e8f0; margin: auto; font-size: 17px; }
   .v-loading.err { color: #fecaca; }
+  .p-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+  .p-photos button { padding: 0; border: 2px solid var(--c); border-radius: 12px; overflow: hidden; cursor: zoom-in; background: #e2e8f0; width: 120px; height: 120px; }
+  .p-photos button + button { width: 72px; height: 72px; }
+  .p-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .doc-file { color: var(--muted); font-size: 12px; unicode-bidi: plaintext; }
   #lock {
     position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center;
@@ -519,8 +529,11 @@
     return "נפ׳ " + d;
   }
   // Same, as DOM with each date isolated so "~1885–1886" or "1910" never get flipped by RTL.
-  function yearsNode(p) {
+  function yearsNode(p, compact) {
     var b = p.birth && p.birth.date, d = p.death && p.death.date, n = el("div", { class: "yrs" });
+    // A card with a photo has less room: with both dates, show only the years (full dates stay in the panel).
+    var yr = function (t) { var m = /(1[5-9]|20)\d\d/.exec(t); return m ? m[0] : t; };
+    if (compact && b && d) { b = yr(b); d = yr(d); }
     function iso(t) { return el("bdi", { dir: "ltr", text: t }); }
     if (b && d) { n.appendChild(iso(b)); n.appendChild(document.createTextNode(" – ")); n.appendChild(iso(d)); }
     else if (b) { n.appendChild(document.createTextNode("נ׳ ")); n.appendChild(iso(b)); }
@@ -711,14 +724,17 @@
       if (!p.verified) badges.appendChild(el("span", { class: "tag-lead", text: "כיוון פתוח / לבדיקה" }));
       else if (p.open_leads && p.open_leads.length) badges.appendChild(el("span", { class: "leads", text: "🔍 " + p.open_leads.length + " כיוונים פתוחים" }));
       if (p.documents && p.documents.length) badges.appendChild(el("span", { class: "docs", text: "📄 " + p.documents.length }));
+      var photo = firstPhoto(p), ph = null;
+      if (photo) { ph = el("div", { class: "ph", title: "הגדלת התמונה" }); setThumb(ph, photo); }
       var card = el("div", {
-        class: "node" + (p.verified ? "" : " unverified"), "data-id": id, style: "--c:" + color +
+        class: "node" + (p.verified ? "" : " unverified") + (photo ? " has-photo" : ""), "data-id": id, style: "--c:" + color +
           ";left:" + (P[id].x - NODE_W / 2) + "px;top:" + (P[id].y - NODE_H / 2) + "px;width:" + NODE_W + "px;height:" + NODE_H + "px",
       }, [
         el("div", { class: "nm", text: p.name_he }),
         alt ? el("div", { class: "alt", text: alt }) : null,
-        yearsNode(p),
-        badges
+        yearsNode(p, !!photo),
+        badges,
+        ph
       ]);
       card.addEventListener("mouseenter", function (ev) { showTip(id, ev); });
       card.addEventListener("mousemove", moveTip);
@@ -813,6 +829,17 @@
       body.appendChild(el("div", { class: "v-loading err", text: "לא ניתן לפתוח את המסמך (" + e.message + ")" }));
     });
   }
+  // ---------- Portrait photos (encrypted like the scans: a small thumbnail for the card + a full view) ----------
+  function photosOf(p) { return DOC_KEY ? (p.photos || []).filter(function (x) { return x.enc && x.thumb; }) : []; }
+  function firstPhoto(p) { return photosOf(p)[0] || null; }
+  function setThumb(node, photo) {
+    decryptFile(photo.thumb, photo.mime).then(function (url) {
+      if (node.tagName === "IMG") node.src = url; else node.style.backgroundImage = 'url("' + url + '")';
+    }).catch(function () {});
+  }
+  function openPhoto(p, photo) {
+    openDoc({ title: p.name_he + (photo.caption ? " – " + photo.caption : ""), enc: photo.enc, mime: photo.mime, file: photo.file });
+  }
   function closeDoc() { viewToken++; $("viewer").classList.remove("open"); $("v-body").innerHTML = ""; }
   $("v-close").addEventListener("click", closeDoc);
   $("viewer").addEventListener("click", function (e) { if (e.target.id === "viewer") closeDoc(); });
@@ -863,7 +890,8 @@
     var ids = Object.keys(pointers);
     if (ids.length === 1) {
       var card = e.target.closest && e.target.closest(".node");
-      drag = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false, nodeId: card ? card.getAttribute("data-id") : null };
+      drag = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false, nodeId: card ? card.getAttribute("data-id") : null,
+        photo: !!(e.target.closest && e.target.closest(".node .ph")) };
     } else if (ids.length === 2) {
       var a = pointers[ids[0]], b = pointers[ids[1]];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k };
@@ -890,7 +918,10 @@
     if (Object.keys(pointers).length < 2) pinch = null;
     if (Object.keys(pointers).length === 0 && drag) {
       if (!drag.moved && e.type === "pointerup") {
-        if (drag.nodeId) { var nid = drag.nodeId; selectPerson(nid); requestAnimationFrame(function () { ensureVisible(nid); }); } else closePanel();
+        if (drag.nodeId) {
+          var nid = drag.nodeId; selectPerson(nid); requestAnimationFrame(function () { ensureVisible(nid); });
+          if (drag.photo && firstPhoto(PEOPLE[nid])) openPhoto(PEOPLE[nid], firstPhoto(PEOPLE[nid]));
+        } else closePanel();
       }
       drag = null; viewport.classList.remove("dragging");
     }
@@ -944,8 +975,19 @@
     var close = el("button", { class: "p-close", title: "סגירה", text: "✕" });
     close.addEventListener("click", closePanel);
 
+    var photos = photosOf(p), photoRow = null;
+    if (photos.length) {
+      photoRow = el("div", { class: "p-photos" }, photos.map(function (ph) {
+        var img = el("img", { alt: p.name_he + (ph.caption ? " – " + ph.caption : "") });
+        var b = el("button", { type: "button", title: ph.caption || "הגדלת התמונה" }, [img]);
+        setThumb(img, ph);
+        b.addEventListener("click", function () { openPhoto(p, ph); });
+        return b;
+      }));
+    }
     panel.appendChild(el("div", { class: "p-head" }, [
       close,
+      photoRow,
       el("h2", { text: p.name_he }),
       (p.name_alt && p.name_alt.length) ? el("div", { class: "p-alt", text: p.name_alt.join(" · ") }) : null,
       el("span", { class: "p-branch", text: b.label }),
