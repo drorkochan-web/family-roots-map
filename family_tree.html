@@ -676,12 +676,33 @@
     function path(d, cls) { edgesSvg.appendChild(svgEl("path", { d: d, class: cls })); }
 
     // parent -> child elbows
+    // Each parent group (a couple or a single parent) gets its own horizontal lane above the children's
+    // row, so lines of different families never run on top of each other and look like one family.
+    var groups = {};
     layout.childEdges.forEach(function (e) {
       var sx, sy;
       if (e.pair) { var A = P[e.pair[0]], B = P[e.pair[1]]; sx = (A.x + B.x) / 2; sy = A.y; }
       else { sx = P[e.parent].x; sy = P[e.parent].y + NODE_H / 2; }
-      var c = P[e.child], ty = c.y - NODE_H / 2, my = ty - 22;
-      path("M" + sx + "," + sy + " L" + sx + "," + my + " L" + c.x + "," + my + " L" + c.x + "," + ty, "edge" + (e.verified ? "" : " unverified"));
+      var c = P[e.child], k = (e.pair ? e.pair.join("+") : e.parent) + "@" + c.y + (e.verified ? "" : "?");
+      var g = groups[k] || (groups[k] = { sx: sx, sy: sy, ty: c.y - NODE_H / 2, kids: [], verified: e.verified, lo: sx, hi: sx });
+      g.kids.push(c.x); g.lo = Math.min(g.lo, c.x); g.hi = Math.max(g.hi, c.x);
+    });
+    var byRow = {};
+    Object.keys(groups).forEach(function (k) { var g = groups[k]; (byRow[g.ty] = byRow[g.ty] || []).push(g); });
+    var LANE0 = 14, LANE_STEP = 9, LANES = 5;
+    Object.keys(byRow).forEach(function (ty) {
+      var row = byRow[ty].sort(function (a, b) { return (a.hi - a.lo) - (b.hi - b.lo) || a.lo - b.lo; }), ends = [];
+      row.forEach(function (g) { // narrow spans first; each takes the lowest lane free over its span
+        for (var l = 0; l < LANES; l++) {
+          var busy = (ends[l] || []).some(function (s) { return g.lo < s[1] + 8 && s[0] < g.hi + 8; });
+          if (!busy) break;
+        }
+        if (l === LANES) l = LANES - 1;
+        (ends[l] = ends[l] || []).push([g.lo, g.hi]);
+        var my = g.ty - LANE0 - l * LANE_STEP, cls = "edge" + (g.verified ? "" : " unverified");
+        path("M" + g.sx + "," + g.sy + " L" + g.sx + "," + my + " L" + g.lo + "," + my + " M" + g.sx + "," + my + " L" + g.hi + "," + my, cls);
+        g.kids.forEach(function (x) { path("M" + x + "," + my + " L" + x + "," + g.ty, cls); });
+      });
     });
 
     // marriages: horizontal line between spouses with a dot
