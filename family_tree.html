@@ -1021,6 +1021,7 @@
         gap: 6px;
         line-height: 1.2;
         min-height: 15px;
+        white-space: nowrap;
       }
       .n img {
         position: absolute;
@@ -3093,8 +3094,9 @@
                 );
                 return;
               }
-              var y =
-                p.birth && yr(p.birth.date) ? "\u2066" + yr(p.birth.date) + "\u2069" : !/לפני/.test(years(p)) ? years(p) : "";
+              // birth and death years when both are known, otherwise the one there is
+              var y = years(p).replace(/^נ׳ /, "");
+              if (/לפני/.test(y)) y = "";
               stage.append(
                 el(
                   "div",
