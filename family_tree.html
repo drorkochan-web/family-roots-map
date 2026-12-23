@@ -573,6 +573,7 @@
         pointer-events: none;
       }
       #views,
+      #past,
       #only {
         display: flex;
         pointer-events: auto;
@@ -580,8 +581,181 @@
         border: 1px solid var(--hair);
         border-radius: 8px;
       }
-      #only[hidden] {
+      #only[hidden],
+      #era[hidden],
+      #flags[hidden] {
         display: none;
+      }
+      /* historical borders: year slider and flag key */
+      .hist .leaflet-overlay-pane path {
+        stroke: #e9ebee;
+      }
+      .hist.tiles .leaflet-overlay-pane {
+        opacity: 0 !important;
+      }
+      .hist .cn,
+      .hist ~ #upd {
+        display: none;
+      }
+      .leaflet-history-pane .leaflet-interactive {
+        fill-opacity: 0;
+        stroke: #fff;
+        stroke-width: 1.2;
+      }
+      .tiles .leaflet-history-pane .leaflet-interactive:not(.own) {
+        stroke-opacity: 0.4;
+      }
+      .leaflet-history-pane .own {
+        fill-opacity: 0.5;
+        stroke: #23282e;
+        stroke-width: 2.4;
+        stroke-opacity: 0.9;
+        stroke-linejoin: round;
+      }
+      .v-sat.tiles .leaflet-history-pane .own {
+        stroke: #fff;
+      }
+      .near .leaflet-history-pane .own {
+        fill-opacity: 0.14;
+      }
+      #era,
+      #flags {
+        position: absolute;
+        z-index: 1000;
+        background: #fff;
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+      }
+      #era {
+        bottom: 10px;
+        left: 50%;
+        width: min(440px, calc(100% - 400px));
+        min-width: 230px;
+        transform: translateX(-50%);
+        padding: 5px 16px 6px;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0 16px;
+        align-items: center;
+        direction: ltr;
+      }
+      #year {
+        grid-row: 1/3;
+        min-width: 52px;
+        font-size: 21px;
+        font-weight: 600;
+        text-align: center;
+      }
+      #years {
+        width: 100%;
+        height: 26px;
+        margin: 0;
+        accent-color: var(--ink);
+        cursor: pointer;
+      }
+      #ticks {
+        display: flex;
+        justify-content: space-between;
+        padding: 0 7px;
+        font-size: 12px;
+        line-height: 1;
+        color: var(--soft);
+      }
+      #ticks i {
+        width: 0;
+        display: flex;
+        justify-content: center;
+        font-style: normal;
+        white-space: nowrap;
+      }
+      #flags {
+        top: 56px;
+        right: 10px;
+        max-width: 210px;
+        overflow-y: auto;
+        padding: 7px 11px;
+        font-size: 13px;
+        line-height: 1.25;
+      }
+      #flags div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 3px 0;
+      }
+      #flags div::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--c) 65%, #fff);
+      }
+      /* a state's name and flag, written on its territory */
+      .state {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: max-content !important;
+        height: auto !important;
+        transform: translate(-50%, -50%);
+        direction: rtl;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+        text-shadow:
+          0 0 4px #fff,
+          0 0 4px #fff,
+          0 0 4px #fff;
+        pointer-events: none !important;
+      }
+      .state svg {
+        width: 22px;
+        height: 15px;
+        box-shadow: 0 0 0 1px #fff;
+      }
+      #flags svg {
+        flex: none;
+        width: 24px;
+        height: 16px;
+        box-shadow: 0 0 0 1px #c6cbd2;
+      }
+      #flags a {
+        display: block;
+        margin-top: 4px;
+        font-size: 11px;
+        color: var(--soft);
+      }
+      /* narrow map: slider across the bottom, flags as a strip under the buttons */
+      .slim #era {
+        left: 6px;
+        right: 6px;
+        bottom: 6px;
+        width: auto;
+        transform: none;
+        padding: 2px 12px 5px;
+      }
+      .slim #era:not([hidden]) ~ .tools {
+        bottom: 66px;
+      }
+      .slim #flags:not([hidden]) {
+        left: 6px;
+        right: 6px;
+        max-width: none;
+        display: flex;
+        gap: 14px;
+        overflow-x: auto;
+        padding: 2px 10px;
+        white-space: nowrap;
+        scrollbar-width: none;
+      }
+      .slim #flags a {
+        margin: 0;
+        align-self: center;
+      }
+      .leaflet-tooltip.unit {
+        font: inherit;
+        font-size: 13px;
+        direction: rtl;
       }
       #mbar button {
         display: flex;
@@ -597,6 +771,7 @@
       #mbar button:hover {
         color: var(--ink);
       }
+      #past button[aria-pressed="true"],
       #views button[aria-pressed="true"] {
         color: var(--ink);
         font-weight: 600;
@@ -1093,6 +1268,7 @@
           pointer-events: auto;
         }
         #views,
+        #past,
         #only {
           flex: none;
         }
@@ -1434,6 +1610,13 @@
       <div id="mbar">
         <div id="views" role="group" aria-label="תצוגת המפה"></div>
         <div id="only" role="group" aria-label="סינון לפי ענף"></div>
+        <div id="past"><button id="hist" aria-pressed="false">גבולות היסטוריים</button></div>
+      </div>
+      <div id="flags" aria-label="מקרא דגלים" hidden></div>
+      <div id="era" hidden>
+        <output id="year" for="years"></output>
+        <input type="range" id="years" min="0" step="1" aria-label="שנה" />
+        <div id="ticks" aria-hidden="true"></div>
       </div>
       <div class="tools">
         <button class="w" id="mfit">כל המפה</button><button class="z" id="mzi" aria-label="הגדלת המפה">+</button
@@ -3065,6 +3248,222 @@
               );
             });
           }
+          // ---- historical borders: one file per year in lib/history, filled with the flags of the time ----
+          var HIST = null, // lib/history/index.json: years, units (name, flag), flags
+            eras = {},
+            era = null, // the year on the map, or null when the layer is off
+            eraLayer = null;
+          map.createPane("history").style.zIndex = 410;
+          var eraSvg = L.svg({ pane: "history", padding: 1 });
+          function loadEra(y) {
+            return (eras[y] =
+              eras[y] ||
+              getJSON("lib/history/" + y + ".json").catch(function (e) {
+                delete eras[y];
+                throw e;
+              }));
+          }
+          function flagOf(u) {
+            var F = HIST.flags[HIST.units[u][1]],
+              n = svgEl("svg", { viewBox: F.box, preserveAspectRatio: "none" });
+            n.innerHTML = F.svg;
+            return n;
+          }
+          function setEra(y) {
+            era = y;
+            try {
+              localStorage.setItem("familyTreeEra.v1", y || "");
+            } catch (e) {}
+            $("hist").setAttribute("aria-pressed", !!y);
+            $("era").hidden = !y;
+            if (!y) return drawEra(null);
+            (HIST ? Promise.resolve() : getJSON("lib/history/index.json").then(initEra))
+              .then(function () {
+                var i = Math.max(0, HIST.years.indexOf(era));
+                $("years").value = i;
+                $("year").textContent = $("years").ariaValueText = yearText(HIST.years[i]);
+                [HIST.years[i - 1], HIST.years[i + 1]].forEach(function (n) {
+                  if (n)
+                    loadEra(n).catch(function () {
+                      /* only a head start; it is asked for again when chosen */
+                    });
+                });
+                return loadEra(HIST.years[i]);
+              })
+              .then(function (g) {
+                if (era === y) drawEra(g);
+              })
+              .catch(function () {
+                if (era !== y) return;
+                setEra(null);
+                $("hist").textContent = "הגבולות לא נטענו";
+              });
+          }
+          function yearText(y) {
+            return y === HIST.years[HIST.years.length - 1] ? "היום" : String(y);
+          }
+          function initEra(j) {
+            HIST = j;
+            $("years").max = j.years.length - 1;
+            j.years.forEach(function (y, i) {
+              var show = i === 0 || i === j.years.length - 1 || y === 1880 || y === 1920 || y === 1945;
+              $("ticks").append(el("i", { text: show ? yearText(y) : "" }));
+            });
+          }
+          function drawEra(g) {
+            var was = !!eraLayer;
+            if (eraLayer) eraLayer.remove();
+            eraLayer = null;
+            $("map").classList.toggle("hist", !!g);
+            $("flags").hidden = !g;
+            if (g) {
+              eraLayer = L.geoJSON(g, {
+                renderer: eraSvg,
+                pane: "history",
+                style: function (f) {
+                  return f.properties.at
+                    ? { className: "own", fillColor: HIST.colors[f.properties.u] }
+                    : { fillColor: "#dfe2e6" };
+                },
+                onEachFeature: function (f, l) {
+                  var u = HIST.units[f.properties.u];
+                  if (u) l.bindTooltip(u[0], { sticky: true, className: "unit" });
+                },
+              }).addTo(map);
+              eraLayer.eachLayer(function (l) {
+                if (l.feature.properties.at) l.bringToFront();
+              });
+              var svg = eraSvg._container;
+              if (!svg.querySelector("defs")) {
+                var defs = svgEl("defs", {});
+                // The layer covers central and eastern Europe and fades out around it.
+                var fade = svgEl("radialGradient", { id: "fade" }),
+                  mask = svgEl("mask", { id: "region", maskUnits: "userSpaceOnUse" });
+                fade.append(svgEl("stop", { offset: 0.68, "stop-color": "#fff" }), svgEl("stop", { offset: 1, "stop-color": "#000" }));
+                mask.append(svgEl("rect", { fill: "url(#fade)" }));
+                defs.append(fade, mask);
+                svg.prepend(defs);
+                eraSvg._rootGroup.setAttribute("mask", "url(#region)");
+              }
+            }
+            if (was === !!g) drawPins();
+            else focusMap();
+          }
+          var REGION = L.latLngBounds([39, 3], [59, 47]);
+          function placeFade() {
+            var m = eraSvg._container && eraSvg._container.querySelector("mask");
+            if (!m) return;
+            var a = map.latLngToLayerPoint(REGION.getNorthWest()),
+              b = map.latLngToLayerPoint(REGION.getSouthEast());
+            [m, m.firstChild].forEach(function (n) {
+              n.setAttribute("x", a.x);
+              n.setAttribute("y", a.y);
+              n.setAttribute("width", b.x - a.x);
+              n.setAttribute("height", b.y - a.y);
+            });
+          }
+          function inRing(x, y, r) {
+            for (var c = false, i = 0, j = r.length - 1; i < r.length; j = i++)
+              if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+            return c;
+          }
+          function unitAt(lat, lng) {
+            var hit = null;
+            eraLayer.eachLayer(function (l) {
+              if (hit || !l.feature.properties.at || !l.getBounds().contains([lat, lng])) return;
+              var g = l.feature.geometry;
+              (g.type === "Polygon" ? [g.coordinates] : g.coordinates).forEach(function (p) {
+                if (
+                  p.reduce(function (c, r) {
+                    return c !== inRing(lng, lat, r);
+                  }, false)
+                )
+                  hit = l.feature.properties.u;
+              });
+            });
+            return hit;
+          }
+          // The key lists the flags in view, the countries of the family's places first.
+          function drawFlags(towns) {
+            if (!eraLayer) return;
+            placeFade();
+            var n = {},
+              z = map.getSize(),
+              K = $("flags"),
+              top = $("mbar").offsetTop + $("mbar").offsetHeight + 6;
+            $("mapbox").classList.toggle("slim", z.x < 640);
+            K.style.top = top + "px";
+            K.style.maxHeight = z.y - top - (z.x < 640 ? 60 : 12) + "px";
+            function add(u, w) {
+              if (u) n[u] = (n[u] || 0) + w;
+            }
+            towns.forEach(function (t) {
+              if (map.getBounds().contains([t.lat, t.lng])) add(unitAt(t.lat, t.lng), 1000);
+            });
+            for (var i = 0.5; i < 14; i++)
+              for (var j = 0.5; j < 9; j++) {
+                var c = map.containerPointToLatLng([(z.x * i) / 14, (z.y * j) / 9]);
+                if (REGION.pad(-0.15).contains(c)) add(unitAt(c.lat, c.lng), 1);
+              }
+            K.innerHTML = "";
+            Object.keys(n)
+              .sort(function (a, b) {
+                return n[b] - n[a];
+              })
+              .forEach(function (u) {
+                K.append(el("div", { style: "--c:" + HIST.colors[u] }, [flagOf(u), el("span", { text: HIST.units[u][0] })]));
+              });
+            K.append(
+              el("a", {
+                href: "https://github.com/aourednik/historical-basemaps",
+                target: "_blank",
+                rel: "noopener",
+                text: "מקור הגבולות",
+              }),
+            );
+          }
+          var stateNames = L.layerGroup().addTo(map);
+          // Each state's name goes on the first of its spots that is in view and free of pins and labels.
+          function nameStates(boxes) {
+            stateNames.clearLayers();
+            if (!eraLayer) return;
+            var z = map.getSize();
+            eraLayer.eachLayer(function (l) {
+              var p = l.feature.properties;
+              if (!p.at) return;
+              var box,
+                name = HIST.units[p.u][0],
+                w = name.length * 4 + 18;
+              var at = p.at.find(function (c) {
+                var q = map.latLngToContainerPoint(c),
+                  b = (box = [q.x - w, q.y - 11, q.x + w, q.y + 11]);
+                return (
+                  b[0] > 4 &&
+                  b[1] > 4 &&
+                  b[2] < z.x - 4 &&
+                  b[3] < z.y - 4 &&
+                  !boxes.some(function (o) {
+                    return b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3];
+                  })
+                );
+              });
+              if (!at) return;
+              boxes.push(box);
+              var m = L.marker(at, {
+                interactive: false,
+                keyboard: false,
+                zIndexOffset: -5000,
+                icon: L.divIcon({ className: "", iconSize: [0, 0], html: el("div", { class: "state" }, [flagOf(p.u), name]) }),
+              });
+              stateNames.addLayer(m);
+            });
+          }
+          $("hist").onclick = function () {
+            setEra(era ? null : 1900);
+          };
+          $("years").oninput = function () {
+            if (HIST) setEra(HIST.years[this.value]);
+          };
           var pins = L.layerGroup().addTo(map);
           function onTowns() {
             if (!sel)
@@ -3114,7 +3513,9 @@
               });
             // Labels also keep clear of the map's own buttons.
             var frame = $("map").getBoundingClientRect();
-            [$("views"), $("only")].forEach(function (n) {
+            drawFlags(T);
+            [$("views"), $("only"), $("past"), $("flags"), $("era")].forEach(function (n) {
+              if (n.hidden) return;
               var r = n.getBoundingClientRect();
               boxes.push([r.left - frame.left, r.top - frame.top, r.right - frame.left, r.bottom - frame.top]);
             });
@@ -3201,6 +3602,7 @@
               });
               pins.addLayer(m);
             });
+            nameStates(boxes);
             CN.forEach(function (c) {
               var q = map.latLngToContainerPoint([c[1], c[2]]),
                 w = c[0].length * 4 + 4,
@@ -3223,14 +3625,19 @@
                   : Object.values(TOWNS).filter(townShown)
               ).map(function (t) {
                 return [t.lat, t.lng];
+              }),
+              near = l.filter(function (p) {
+                return REGION.contains(p);
               });
+            if (eraLayer && !sel && near.length) l = near;
             if (sel && !on.length) return drawPins();
             var small = map.getSize().y < 230,
+              narrow = map.getSize().x < 640,
               top = $("mbar").offsetHeight + (small ? 16 : 34);
             map.fitBounds(L.latLngBounds(l), {
-              paddingTopLeft: [28, top],
-              paddingBottomRight: [40, small ? 14 : 70],
-              maxZoom: sel ? 6.5 : 7,
+              paddingTopLeft: [28, top + (eraLayer && narrow ? 34 : 0)],
+              paddingBottomRight: [eraLayer && !narrow ? 210 : 40, eraLayer ? 78 : small ? 14 : 70],
+              maxZoom: sel ? 6.5 : eraLayer ? 5.5 : 7,
               animate: false,
             });
             drawPins();
@@ -3477,6 +3884,11 @@
           setFam(saved === "all" || FAM[saved] ? saved : Object.keys(FAM)[0] || "all");
           if (PEOPLE[h]) pick("p", h);
           else if (place) pick("t", place.id);
+          var savedEra;
+          try {
+            savedEra = +localStorage.getItem("familyTreeEra.v1");
+          } catch (e) {}
+          if (savedEra) setEra(savedEra);
           // Portraits are decrypted after the tree is already on screen.
           Promise.all(
             DATA.people.map(function (p) {
