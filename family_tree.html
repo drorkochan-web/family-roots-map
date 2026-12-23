@@ -598,12 +598,18 @@
         display: none;
       }
       .leaflet-history-pane .leaflet-interactive {
-        fill-opacity: 0.38;
-        stroke: #5b646e;
-        stroke-opacity: 0.7;
-        stroke-width: 1;
+        fill-opacity: 0;
+        stroke: #fff;
+        stroke-width: 1.2;
       }
-      .near .leaflet-history-pane .leaflet-interactive {
+      .tiles .leaflet-history-pane .leaflet-interactive:not(.own) {
+        stroke-opacity: 0.4;
+      }
+      .leaflet-history-pane .own {
+        fill-opacity: 0.42;
+        stroke: #5b646e;
+      }
+      .near .leaflet-history-pane .own {
         fill-opacity: 0.14;
       }
       #era,
@@ -671,15 +677,11 @@
         gap: 8px;
         padding: 3px 0;
       }
-      #flags svg,
-      #flags s {
+      #flags svg {
         flex: none;
         width: 24px;
         height: 16px;
         box-shadow: 0 0 0 1px #c6cbd2;
-      }
-      #flags s {
-        background: #dfe2e6;
       }
       #flags a {
         display: block;
@@ -3286,25 +3288,49 @@
                 pane: "history",
                 noClip: true, // clipping would move the flag whenever the map moves
                 style: function (f) {
-                  var u = HIST.units[f.properties.u];
-                  return { fillColor: u && u[1] ? "url(#flag-" + u[1] + ")" : "#dfe2e6" };
+                  return f.properties.f
+                    ? { className: "own", fillColor: "url(#flag-" + HIST.units[f.properties.u][1] + ")" }
+                    : { fillColor: "#dfe2e6" };
                 },
                 onEachFeature: function (f, l) {
                   var u = HIST.units[f.properties.u];
                   if (u) l.bindTooltip(u[0], { sticky: true, className: "unit" });
                 },
               }).addTo(map);
+              eraLayer.eachLayer(function (l) {
+                if (l.feature.properties.f) l.bringToFront();
+              });
               var svg = eraSvg._container;
               if (!svg.querySelector("defs")) {
                 var defs = svgEl("defs", {});
                 Object.keys(HIST.flags).forEach(function (f) {
                   defs.append(flagSvg(f, "pattern", { id: "flag-" + f, width: 1, height: 1 }));
                 });
+                // The layer covers central and eastern Europe and fades out around it.
+                var fade = svgEl("radialGradient", { id: "fade" }),
+                  mask = svgEl("mask", { id: "region", maskUnits: "userSpaceOnUse" });
+                fade.append(svgEl("stop", { offset: 0.68, "stop-color": "#fff" }), svgEl("stop", { offset: 1, "stop-color": "#000" }));
+                mask.append(svgEl("rect", { fill: "url(#fade)" }));
+                defs.append(fade, mask);
                 svg.prepend(defs);
+                eraSvg._rootGroup.setAttribute("mask", "url(#region)");
               }
             }
             if (was === !!g) drawPins();
             else focusMap();
+          }
+          var REGION = L.latLngBounds([39, 3], [59, 47]);
+          function placeFade() {
+            var m = eraSvg._container && eraSvg._container.querySelector("mask");
+            if (!m) return;
+            var a = map.latLngToLayerPoint(REGION.getNorthWest()),
+              b = map.latLngToLayerPoint(REGION.getSouthEast());
+            [m, m.firstChild].forEach(function (n) {
+              n.setAttribute("x", a.x);
+              n.setAttribute("y", a.y);
+              n.setAttribute("width", b.x - a.x);
+              n.setAttribute("height", b.y - a.y);
+            });
           }
           function inRing(x, y, r) {
             for (var c = false, i = 0, j = r.length - 1; i < r.length; j = i++)
@@ -3314,7 +3340,7 @@
           function unitAt(lat, lng) {
             var hit = null;
             eraLayer.eachLayer(function (l) {
-              if (hit || !l.getBounds().contains([lat, lng])) return;
+              if (hit || !l.feature.properties.f || !l.getBounds().contains([lat, lng])) return;
               var g = l.feature.geometry;
               (g.type === "Polygon" ? [g.coordinates] : g.coordinates).forEach(function (p) {
                 if (
@@ -3327,9 +3353,10 @@
             });
             return hit;
           }
-          // The key lists the countries of the family's places first, then the largest others in view.
+          // The key lists the flags in view, the countries of the family's places first.
           function drawFlags(towns) {
             if (!eraLayer) return;
+            placeFade();
             var n = {},
               z = map.getSize(),
               K = $("flags"),
@@ -3338,7 +3365,7 @@
             K.style.top = top + "px";
             K.style.maxHeight = z.y - top - (z.x < 640 ? 60 : 12) + "px";
             function add(u, w) {
-              if (u && HIST.units[u]) n[u] = (n[u] || 0) + w;
+              if (u) n[u] = (n[u] || 0) + w;
             }
             towns.forEach(function (t) {
               if (map.getBounds().contains([t.lat, t.lng])) add(unitAt(t.lat, t.lng), 1000);
@@ -3346,20 +3373,15 @@
             for (var i = 0.5; i < 14; i++)
               for (var j = 0.5; j < 9; j++) {
                 var c = map.containerPointToLatLng([(z.x * i) / 14, (z.y * j) / 9]);
-                add(unitAt(c.lat, c.lng), 1);
+                if (REGION.pad(-0.15).contains(c)) add(unitAt(c.lat, c.lng), 1);
               }
             K.innerHTML = "";
             Object.keys(n)
-              .filter(function (u) {
-                return HIST.units[u][1] || n[u] >= 1000;
-              })
               .sort(function (a, b) {
                 return n[b] - n[a];
               })
-              .slice(0, 10)
               .forEach(function (u) {
-                var f = HIST.units[u][1];
-                K.append(el("div", {}, [f ? flagSvg(f, "svg", {}) : el("s"), el("span", { text: HIST.units[u][0] })]));
+                K.append(el("div", {}, [flagSvg(HIST.units[u][1], "svg", {}), el("span", { text: HIST.units[u][0] })]));
               });
             K.append(
               el("a", {
@@ -3536,7 +3558,11 @@
                   : Object.values(TOWNS).filter(townShown)
               ).map(function (t) {
                 return [t.lat, t.lng];
+              }),
+              near = l.filter(function (p) {
+                return REGION.contains(p);
               });
+            if (eraLayer && !sel && near.length) l = near;
             if (sel && !on.length) return drawPins();
             var small = map.getSize().y < 230,
               narrow = map.getSize().x < 640,
@@ -3544,7 +3570,7 @@
             map.fitBounds(L.latLngBounds(l), {
               paddingTopLeft: [28, top + (eraLayer && narrow ? 34 : 0)],
               paddingBottomRight: [eraLayer && !narrow ? 210 : 40, eraLayer ? 78 : small ? 14 : 70],
-              maxZoom: sel ? 6.5 : 7,
+              maxZoom: sel ? 6.5 : eraLayer ? 5.5 : 7,
               animate: false,
             });
             drawPins();

@@ -16,11 +16,13 @@ from shapely.ops import unary_union
 
 SRC, NODE, EXTRA, OUT = sys.argv[1:5]
 YEARS = [1800, 1815, 1872, 1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2010]
-FRAME = box(-26, 11, 100, 74)
+FRAME = box(0, 37, 53, 63)  # the page fades out well inside this frame
 WEST_GALICIA = Polygon([(19.6, 50.4), (19.69, 50.77), (19.87, 51.09), (19.88, 51.36), (20.02, 51.53), (20.58, 51.62),
     (21.19, 51.78), (21.28, 51.86), (21.2, 52.15), (21.1, 52.4), (21.4, 52.6), (22.3, 52.65), (23.2, 52.25), (23.65, 52.08),
     (23.6, 51.5), (24.1, 50.85), (23.0, 50.4), (21.7, 50.3), (20.3, 50.0)])
 
+# Only these states are filled with their flag; the rest stay neutral, to keep the map calm.
+FOCUS = {"austria_e", "ah", "hungary", "russia_e", "soviet", "ussr", "russia", "poland", "ukraine", "czechoslovakia", "czechia"}
 # id: (Hebrew name, flag)
 UNITS = {
     "austria_e": ("האימפריה האוסטרית", "habsburg"), "ah": ("אוסטרו-הונגריה", "ah"), "austria": ("אוסטריה", "AT"),
@@ -187,7 +189,7 @@ def year(y):
         if done: g = g.difference(unary_union(done))
         done.append(g)
         g = unary_union([p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area > 0.004])
-        if not g.is_empty: feats.append({"type": "Feature", "properties": {"u": k}, "geometry": mapping(g)})
+        if not g.is_empty: feats.append({"type": "Feature", "properties": {"u": k, "f": 1} if k in FOCUS or (k == "prussia" and y == 1800) else {"u": k}, "geometry": mapping(g)})
     with tempfile.TemporaryDirectory() as t:
         json.dump({"type": "FeatureCollection", "features": feats}, open(t + "/a.json", "w"))
         subprocess.run([f"{NODE}/.bin/mapshaper", t + "/a.json", "snap", "snap-interval=0.01", "-simplify", "visvalingam", "interval=2500", "keep-shapes",
@@ -228,7 +230,7 @@ if __name__ == "__main__":
             used |= set(us)
             print(y, size // 1024, "KB", len(us))
     flags = {}
-    for u in used - {"none"}:
+    for u in used & (FOCUS | {"prussia"}):
         f = UNITS[u][1]
         if not f or f in flags: continue
         if f in DRAWN: flags[f] = {"box": "0 0 30 20", "svg": DRAWN[f]}
