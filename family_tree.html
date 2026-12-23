@@ -1907,7 +1907,8 @@
             LAYOUT_TRIES = 400,
             LAYOUT_MIN_TRIES = 24,
             LAYOUT_BUDGET_MS = 1200,
-            LAYOUT_MEMO = "familyTreeLayout.v2",
+            LAYOUT_FIRST = [374, 1132], // node orders known to work well for the current data; only a head start
+            LAYOUT_MEMO = "familyTreeLayout.v3",
             layoutCache = {};
           function hashStr(str) {
             var h = 2166136261;
@@ -1937,8 +1938,52 @@
             return a;
           }
 
+          // Families that share no relationship are laid out on their own and placed side by side, so their
+          // people and lines never mix. The first family is on the right.
           function computeLayout() {
-            var ids = Object.keys(PEOPLE).filter(visible);
+            var ids = Object.keys(PEOPLE).filter(visible),
+              parts = Object.keys(FAM)
+                .map(function (f) {
+                  return ids.filter(function (id) {
+                    return FAM[f].branches.indexOf(PEOPLE[id].branch) >= 0;
+                  });
+                })
+                .filter(function (l) {
+                  return l.length;
+                }),
+              partOf = {};
+            parts.forEach(function (l, i) {
+              l.forEach(function (id) {
+                partOf[id] = i;
+              });
+            });
+            var linked = REL.some(function (r) {
+              return visible(r.from) && visible(r.to) && partOf[r.from] !== partOf[r.to];
+            });
+            if (parts.length < 2 || linked) return layoutOf(ids);
+            var all = { pos: {}, width: 0, height: 0, units: {}, childEdges: [], sideLinks: [], extraMarriages: [] };
+            parts.reverse().forEach(function (l) {
+              var o = layoutOf(l);
+              Object.keys(o.pos).forEach(function (id) {
+                all.pos[id] = { x: o.pos[id].x + all.width, y: o.pos[id].y };
+              });
+              all.width += o.width;
+              all.height = Math.max(all.height, o.height);
+              Object.assign(all.units, o.units);
+              ["childEdges", "sideLinks", "extraMarriages"].forEach(function (k) {
+                all[k] = all[k].concat(o[k]);
+              });
+            });
+            return all;
+          }
+          function layoutOf(ids) {
+            var inside = {};
+            ids.forEach(function (id) {
+              inside[id] = true;
+            });
+            function vis(id) {
+              return inside[id];
+            }
             var key = ids.join("|");
             if (layoutCache[key]) return layoutCache[key];
 
@@ -1946,7 +1991,7 @@
               units = {},
               extraMarriages = [];
             REL.forEach(function (r) {
-              if (r.type !== "marriage" || !visible(r.from) || !visible(r.to)) return;
+              if (r.type !== "marriage" || !vis(r.from) || !vis(r.to)) return;
               var ua = unitOf[r.from],
                 ub = unitOf[r.to];
               if (!ua && !ub) {
@@ -1981,7 +2026,7 @@
               childEdges = []; // childEdges: {pair:[a,b]} or {parent}, child
             ids.forEach(function (child) {
               var ps = parentsOf(child).filter(function (r) {
-                return visible(r.from);
+                return vis(r.from);
               });
               if (!ps.length) return;
               if (ps.length === 2 && unitOf[ps[0].from] === unitOf[ps[1].from]) {
@@ -2003,15 +2048,20 @@
             // Possible relatives: placed on the generation of "from", hung under from's parents when known.
             var sideLinks = [];
             REL.forEach(function (r) {
-              if ((r.type !== "possible_relative" && r.type !== "business") || !visible(r.from) || !visible(r.to)) return;
+              if ((r.type !== "possible_relative" && r.type !== "business") || !vis(r.from) || !vis(r.to)) return;
               sideLinks.push(r);
               if (r.type === "business") return;
               var pp = parentsOf(r.from).filter(function (x) {
-                return visible(x.from);
+                return vis(x.from);
               });
               if (pp.length && unitOf[pp[0].from] !== unitOf[r.to])
                 edges.push([unitOf[pp[0].from], unitOf[r.to], 1, "pr:" + r.id]);
-              else if (unitOf[r.from] !== unitOf[r.to]) edges.push([unitOf[r.from], unitOf[r.to], 0, "pr:" + r.id]);
+              else if (unitOf[r.from] !== unitOf[r.to]) edges.push([unitOf[r.from], unitOf[r.to], 2, "pr:" + r.id]);
+            });
+
+            var relativeOf = {};
+            edges.forEach(function (e) {
+              if (/^pr:/.test(e[3])) relativeOf[e[1]] = e[0];
             });
 
             // Search within a time budget; the best seed found is remembered on this device so the
@@ -2031,14 +2081,15 @@
               from = prev ? prev.next : 0,
               lastTried = from;
             if (prev) seeds.push(prev.seed);
-            for (var t = from; t < LAYOUT_TRIES; t++) if (!prev || t !== prev.seed) seeds.push(t);
+            else seeds = LAYOUT_FIRST.slice();
+            for (var t = from; t < LAYOUT_TRIES; t++) if (seeds.indexOf(t) < 0) seeds.push(t);
             for (var i = 0; i < seeds.length; i++) {
               if (i >= LAYOUT_MIN_TRIES && Date.now() - started > LAYOUT_BUDGET_MS) break;
               var seed = seeds[i],
                 rand = rng(seed * 7919 + 17);
               var res = runDagre(seed ? shuffled(unitIds, rand) : unitIds, seed ? shuffled(edges, rand) : edges);
               res.seed = seed;
-              if (seed >= lastTried) lastTried = seed + 1;
+              if (seed >= lastTried && (prev ? i : i >= LAYOUT_FIRST.length)) lastTried = seed + 1;
               if (!best || res.score < best.score - 1e-6) best = res;
             }
             memo[memoKey] = { seed: best.seed, next: Math.min(lastTried, LAYOUT_TRIES) };
@@ -2078,7 +2129,7 @@
               }); // mirror for RTL
               function parentX(id) {
                 var ps = parentsOf(id).filter(function (r) {
-                  return visible(r.from);
+                  return vis(r.from);
                 });
                 if (!ps.length) return null;
                 return (
@@ -2110,7 +2161,7 @@
               var score = 0;
               ids.forEach(function (child) {
                 var ps = parentsOf(child).filter(function (r) {
-                  return visible(r.from);
+                  return vis(r.from);
                 });
                 if (!ps.length) return;
                 var px =
@@ -2122,11 +2173,52 @@
               sideLinksDx();
               function sideLinksDx() {
                 REL.forEach(function (r) {
-                  if (r.type === "parent_child" || !visible(r.from) || !visible(r.to)) return;
+                  if (r.type === "parent_child" || !vis(r.from) || !vis(r.to)) return;
                   score += 0.3 * Math.abs(pos[r.from].x - pos[r.to].x);
                 });
               }
-              score += 0.05 * gw;
+              score += 0.05 * gw + mixing();
+              // Lines of different parents that share a stretch of the same row look like one family, and so does
+              // a couple standing between the children of another one.
+              function lands(a, b) {
+                return b.kids.some(function (x) {
+                  return Math.abs(x - a.sx) < 30;
+                });
+              }
+              function mixing() {
+                var spans = {},
+                  cost = 0;
+                childEdges.forEach(function (e) {
+                  var from = e.pair || [e.parent],
+                    c = pos[e.child],
+                    k = from.join("+") + "@" + c.y,
+                    sx =
+                      from.reduce(function (s, i) {
+                        return s + pos[i].x;
+                      }, 0) / from.length,
+                    s = spans[k] || (spans[k] = { y: c.y, lo: sx, hi: sx, sx: sx, kids: [], units: {}, from: from });
+                  s.lo = Math.min(s.lo, c.x);
+                  s.hi = Math.max(s.hi, c.x);
+                  s.units[unitOf[e.child]] = true;
+                  s.kids.push(c.x);
+                });
+                spans = Object.values(spans);
+                spans.forEach(function (s, i) {
+                  spans.slice(i + 1).forEach(function (o) {
+                    var over = Math.min(s.hi, o.hi) - Math.max(s.lo, o.lo);
+                    if (s.y === o.y && over > -8) cost += 300 + over;
+                    // a line dropping straight onto someone else's child reads as a parent line
+                    if (s.y === o.y && (lands(s, o) || lands(o, s))) cost += 900;
+                  });
+                  unitIds.forEach(function (u) {
+                    var x = gw - g.node(u).x;
+                    if (s.units[u] || g.node(u).y !== s.y || x < s.lo || x > s.hi) return;
+                    if (relativeOf[u] === unitOf[s.from[0]]) return; // possible relatives belong next to the siblings
+                    cost += PEOPLE[units[u].members[0]].branch === PEOPLE[s.from[0]].branch ? 150 : 600;
+                  });
+                });
+                return cost;
+              }
               return { pos: pos, width: gw, height: gh, score: score };
             }
           }
