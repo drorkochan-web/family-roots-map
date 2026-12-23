@@ -1115,6 +1115,22 @@
       .n b {
         font-weight: 400;
       }
+      /* a pile of cards: the children folded into one */
+      .n.more {
+        box-shadow:
+          -4px 4px 0 -1px #fff,
+          -4px 4px 0 0 color-mix(in srgb, var(--c) 45%, #fff),
+          -8px 8px 0 -1px #fff,
+          -8px 8px 0 0 color-mix(in srgb, var(--c) 30%, #fff);
+      }
+      .n.more.open {
+        box-shadow: none;
+        background: #fff;
+        border: 1.5px solid color-mix(in srgb, var(--c) 45%, #fff);
+      }
+      .n.more b {
+        font-weight: 600;
+      }
       #key {
         display: flex;
         gap: 6px 20px;
@@ -1150,7 +1166,7 @@
       }
       body {
         grid-template-columns: minmax(0, var(--i, 58fr)) 9px minmax(0, var(--p, 42fr));
-        grid-template-rows: auto minmax(0, var(--t, 63fr)) 17px minmax(0, var(--m, 37fr));
+        grid-template-rows: auto minmax(0, var(--t, 63fr)) 17px minmax(0, var(--m, 37fr)) auto;
       }
       header,
       #tree,
@@ -1233,7 +1249,7 @@
         body,
         body.has {
           grid-template-columns: minmax(0, 1fr);
-          grid-template-rows: auto minmax(0, var(--t, 60fr)) 17px minmax(0, var(--m, 40fr)) auto;
+          grid-template-rows: auto minmax(0, var(--t, 60fr)) 17px minmax(0, var(--m, 40fr)) auto auto;
         }
         header,
         #tree,
@@ -1275,6 +1291,57 @@
         #mbar button {
           min-height: 40px;
           padding: 0 9px;
+        }
+      }
+      #credits {
+        grid-column: 1/-1;
+        grid-row: 5;
+        border-top: 1px solid var(--hair);
+        font-size: 14px;
+        background: #fff;
+      }
+      #credits details {
+        border: 0;
+        font-size: 14px;
+      }
+      #credits summary {
+        padding: 6px 20px;
+        color: var(--soft);
+      }
+      #credits summary:hover {
+        color: var(--ink);
+      }
+      #credits ul {
+        max-height: 34dvh;
+        overflow: auto;
+        margin: 0;
+        padding: 2px 20px 14px;
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 10px 32px;
+      }
+      #credits a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+      #credits small {
+        display: block;
+        font-size: 13px;
+        color: var(--soft);
+      }
+      @media (max-width: 760px) {
+        #credits {
+          grid-row: 6;
+        }
+        #credits summary {
+          padding: 12px 16px;
+        }
+        #credits ul {
+          padding-inline: 16px;
+        }
+        .has #credits {
+          display: none;
         }
       }
       .ph {
@@ -1623,6 +1690,7 @@
         ><button class="z" id="mzo" aria-label="הקטנת המפה">−</button>
       </div>
     </section>
+    <footer id="credits" hidden></footer>
     <div id="tip" role="tooltip"></div>
     <div id="msg">טוען…</div>
     <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="v-title">
@@ -1986,11 +2054,62 @@
             var p = PEOPLE[id];
             return p && active[p.branch];
           }
+          // Big families: children with no spouse, child or other link of their own share one "+N ילדים" card, which
+          // opens and closes on click. STACKS: card id -> {kids, parents, open}; STACK_OF: person id -> card id.
+          var STACK_MIN = 3,
+            STACKS = {},
+            STACK_OF = {};
+          function drawnId(id) {
+            var k = STACK_OF[id];
+            return k && !STACKS[k].open ? k : id;
+          }
           function parentsOf(id) {
+            if (STACKS[id]) return STACKS[id].parents;
             return REL.filter(function (r) {
               return r.type === "parent_child" && r.to === id;
             });
           }
+          (function () {
+            var linked = {},
+              groups = {};
+            REL.forEach(function (r) {
+              linked[r.from] = true;
+              if (r.type !== "parent_child") linked[r.to] = true;
+            });
+            DATA.people.forEach(function (p) {
+              var ps = parentsOf(p.id);
+              if (!ps.length || linked[p.id] || (p.photos || []).length) return;
+              var k =
+                "+" +
+                ps
+                  .map(function (r) {
+                    return r.from + (r.verified ? "" : "?");
+                  })
+                  .sort()
+                  .join("+");
+              (groups[k] = groups[k] || []).push(p);
+            });
+            Object.keys(groups).forEach(function (k) {
+              var g = groups[k];
+              if (g.length < STACK_MIN) return;
+              STACKS[k] = {
+                kids: g
+                  .sort(function (a, b) {
+                    return birthYear(a) - birthYear(b);
+                  })
+                  .map(function (p) {
+                    STACK_OF[p.id] = k;
+                    return p.id;
+                  }),
+                parents: parentsOf(g[0].id),
+                open: false,
+              };
+              PEOPLE[k] = { id: k, branch: g[0].branch, name_he: "+" + g.length + " ילדים", verified: true };
+            });
+            function birthYear(p) {
+              return +((/\d{4}/.exec((p.birth && p.birth.date) || "") || [])[0] || 9999);
+            }
+          })();
           function norm(s) {
             return s
               .toLowerCase()
@@ -2090,8 +2209,20 @@
             LAYOUT_TRIES = 400,
             LAYOUT_MIN_TRIES = 24,
             LAYOUT_BUDGET_MS = 1200,
-            LAYOUT_FIRST = [14329, 374, 1132], // node orders known to work well for the current data; only a head start
-            LAYOUT_MEMO = "familyTreeLayout.v3",
+            // node orders known to work well for the current data (see runSeed); only a head start
+            LAYOUT_FIRST = [
+              [
+                62, 58231, 23703, 51753, 30529, 53727, 63548, 2117, 72583, 63488, 78569, 69865, 30488,
+                15798, 21177, 39578, 16760, 64102, 97591, 41653, 94803, 25579, 8588, 4404, 51336, 79452,
+                83719, 2834, 38540, 98162, 51423, 75258, 60646, 96879, 73102, 74035, 5871, 51532, 90117,
+                19013, 40278, 5299,
+              ],
+              [
+                3, 5343, 42686, 34305, 5594, 97886, 25547, 50694, 31498, 79443, 80696, 90909, 86823,
+                36906, 19946, 14869,
+              ],
+            ],
+            LAYOUT_MEMO = "familyTreeLayout.v4",
             layoutCache = {};
           function hashStr(str) {
             var h = 2166136261;
@@ -2124,7 +2255,9 @@
           // Families that share no relationship are laid out on their own and placed side by side, so their
           // people and lines never mix. The first family is on the right.
           function computeLayout() {
-            var ids = Object.keys(PEOPLE).filter(visible),
+            var ids = Object.keys(PEOPLE).filter(function (id) {
+                return visible(id) && !STACK_OF[id];
+              }),
               parts = Object.keys(FAM)
                 .map(function (f) {
                   return ids.filter(function (id) {
@@ -2141,7 +2274,7 @@
               });
             });
             var linked = REL.some(function (r) {
-              return visible(r.from) && visible(r.to) && partOf[r.from] !== partOf[r.to];
+              return partOf[r.from] !== undefined && partOf[r.to] !== undefined && partOf[r.from] !== partOf[r.to];
             });
             if (parts.length < 2 || linked) return layoutOf(ids);
             var all = { pos: {}, width: 0, height: 0, units: {}, childEdges: [], sideLinks: [], extraMarriages: [] };
@@ -2167,9 +2300,20 @@
             function vis(id) {
               return inside[id];
             }
-            var key = ids.join("|");
-            if (layoutCache[key]) return layoutCache[key];
+            // An open stack is one wide unit in the place of its card, so opening it keeps everyone else's order.
+            var key = ids.join("|"),
+              cacheKey =
+                key +
+                ids
+                  .filter(function (id) {
+                    return STACKS[id] && STACKS[id].open;
+                  })
+                  .join("|open:");
+            if (layoutCache[cacheKey]) return layoutCache[cacheKey];
 
+            function drawn(id) {
+              return STACKS[id] && STACKS[id].open ? STACKS[id].kids.concat(id) : [id];
+            }
             var unitOf = {},
               units = {},
               extraMarriages = [];
@@ -2200,7 +2344,7 @@
             ids.forEach(function (id) {
               if (!unitOf[id]) {
                 var u = "p:" + id;
-                units[u] = { id: u, members: [id], rels: [] };
+                units[u] = { id: u, members: drawn(id), rels: [] };
                 unitOf[id] = u;
               }
             });
@@ -2214,17 +2358,21 @@
               if (!ps.length) return;
               if (ps.length === 2 && unitOf[ps[0].from] === unitOf[ps[1].from]) {
                 edges.push([unitOf[ps[0].from], unitOf[child], 4, "c:" + child]);
-                childEdges.push({
-                  pair: [ps[0].from, ps[1].from],
-                  child: child,
-                  verified: ps.every(function (r) {
-                    return r.verified;
-                  }),
+                drawn(child).forEach(function (c) {
+                  childEdges.push({
+                    pair: [ps[0].from, ps[1].from],
+                    child: c,
+                    verified: ps.every(function (r) {
+                      return r.verified;
+                    }),
+                  });
                 });
               } else
                 ps.forEach(function (r) {
                   edges.push([unitOf[r.from], unitOf[child], 2, "c:" + r.id]);
-                  childEdges.push({ parent: r.from, child: child, verified: r.verified });
+                  drawn(child).forEach(function (c) {
+                    childEdges.push({ parent: r.from, child: c, verified: r.verified });
+                  });
                 });
             });
 
@@ -2265,17 +2413,16 @@
               lastTried = from;
             if (prev) seeds.push(prev.seed);
             else seeds = LAYOUT_FIRST.slice();
-            for (var t = from; t < LAYOUT_TRIES; t++) if (seeds.indexOf(t) < 0) seeds.push(t);
+            // with an open stack the order found for the closed tree is used as it is, so opening is quick
+            if (cacheKey === key) for (var t = from; t < LAYOUT_TRIES; t++) if (seeds.indexOf(t) < 0) seeds.push(t);
             for (var i = 0; i < seeds.length; i++) {
               if (i >= LAYOUT_MIN_TRIES && Date.now() - started > LAYOUT_BUDGET_MS) break;
               var seed = seeds[i],
-                rand = rng(seed * 7919 + 17);
-              var res = runDagre(seed ? shuffled(unitIds, rand) : unitIds, seed ? shuffled(edges, rand) : edges);
-              res.seed = seed;
+                res = runSeed(seed);
               if (seed >= lastTried && (prev ? i : i >= LAYOUT_FIRST.length)) lastTried = seed + 1;
               if (!best || res.score < best.score - 1e-6) best = res;
             }
-            memo[memoKey] = { seed: best.seed, next: Math.min(lastTried, LAYOUT_TRIES) };
+            if (cacheKey === key) memo[memoKey] = { seed: best.seed, next: Math.min(lastTried, LAYOUT_TRIES) };
             try {
               localStorage.setItem(LAYOUT_MEMO, JSON.stringify(memo));
             } catch (e) {
@@ -2285,8 +2432,26 @@
             best.childEdges = childEdges;
             best.sideLinks = sideLinks;
             best.extraMarriages = extraMarriages;
-            layoutCache[key] = best;
+            layoutCache[cacheKey] = best;
             return best;
+
+            // A seed is a number (one random starting order) or a list: such a number followed by small changes to that
+            // order, each of them again a number. The lists in LAYOUT_FIRST were found offline by trying many changes.
+            function runSeed(seed) {
+              var steps = [].concat(seed),
+                rand = rng(steps[0] * 7919 + 17),
+                u = steps[0] ? shuffled(unitIds, rand) : unitIds.slice(),
+                e = steps[0] ? shuffled(edges, rand) : edges.slice();
+              steps.slice(1).forEach(function (m) {
+                var rnd = rng(m * 7919 + 17),
+                  list = rnd() < 0.5 ? u : e;
+                for (var n = 1 + Math.floor(rnd() * 3); n > 0; n--)
+                  list.splice(Math.floor(rnd() * list.length), 0, list.splice(Math.floor(rnd() * list.length), 1)[0]);
+              });
+              var res = runDagre(u, e);
+              res.seed = seed;
+              return res;
+            }
 
             function runDagre(order, edgeList) {
               var g = new dagre.graphlib.Graph({ multigraph: true });
@@ -2341,6 +2506,44 @@
                   pos[id] = { x: x0 - i * step, y: c.y };
                 });
               });
+              // A couple with no parents of their own slides over their children as far as the row allows. Dagre centres
+              // it on the child's whole couple, where its line can end on the wrong spouse.
+              unitIds.forEach(function (u) {
+                var m = units[u].members;
+                if (
+                  m.some(function (id) {
+                    return parentX(id) !== null;
+                  })
+                )
+                  return;
+                var kids = childEdges.filter(function (e) {
+                  return (
+                    pos[e.child] &&
+                    (e.pair || [e.parent]).every(function (i) {
+                      return m.indexOf(i) >= 0;
+                    })
+                  );
+                });
+                if (!kids.length) return;
+                var dx =
+                    kids.reduce(function (s, e) {
+                      return s + pos[e.child].x;
+                    }, 0) /
+                      kids.length -
+                    ux[u].x,
+                  half = (m.length * NODE_W + (m.length - 1) * COUPLE_GAP) / 2;
+                unitIds.forEach(function (o) {
+                  if (o === u || Math.abs(ux[o].y - ux[u].y) > 1) return;
+                  var n = units[o].members.length,
+                    gap = Math.abs(ux[o].x - ux[u].x) - half - (n * NODE_W + (n - 1) * COUPLE_GAP) / 2 - 9;
+                  if (ux[o].x > ux[u].x) dx = Math.min(dx, Math.max(0, gap));
+                  else dx = Math.max(dx, -Math.max(0, gap));
+                });
+                ux[u].x += dx;
+                m.forEach(function (id) {
+                  pos[id].x += dx;
+                });
+              });
               var score = 0;
               ids.forEach(function (child) {
                 var ps = parentsOf(child).filter(function (r) {
@@ -2360,13 +2563,16 @@
                   score += 0.3 * Math.abs(pos[r.from].x - pos[r.to].x);
                 });
               }
-              score += 0.05 * gw + mixing();
+              score += 0.05 * gw + 6 * mixing(); // separate families matter more than short lines
               // Lines of different parents that share a stretch of the same row look like one family, and so does
               // a couple standing between the children of another one.
               function lands(a, b) {
                 return b.kids.some(function (x) {
                   return Math.abs(x - a.sx) < 30;
                 });
+              }
+              function crosses(a, b) {
+                return a.sx > b.lo && a.sx < b.hi;
               }
               function mixing() {
                 var spans = {},
@@ -2382,7 +2588,7 @@
                     s = spans[k] || (spans[k] = { y: c.y, lo: sx, hi: sx, sx: sx, kids: [], units: {}, from: from });
                   s.lo = Math.min(s.lo, c.x);
                   s.hi = Math.max(s.hi, c.x);
-                  s.units[unitOf[e.child]] = true;
+                  s.units[unitOf[STACKS[STACK_OF[e.child]] ? STACK_OF[e.child] : e.child]] = true;
                   s.kids.push(c.x);
                 });
                 spans = Object.values(spans);
@@ -2391,10 +2597,12 @@
                     var over = Math.min(s.hi, o.hi) - Math.max(s.lo, o.lo);
                     if (s.y === o.y && over > -8) cost += 300 + over;
                     // a line dropping straight onto someone else's child reads as a parent line
-                    if (s.y === o.y && (lands(s, o) || lands(o, s))) cost += 900;
+                    if (s.y === o.y && (lands(s, o) || lands(o, s))) cost += 2500;
+                    // and a parent line that crosses someone else's row of children looks joined to it
+                    if (s.y === o.y && (crosses(s, o) || crosses(o, s))) cost += 1500;
                   });
                   unitIds.forEach(function (u) {
-                    var x = gw - g.node(u).x;
+                    var x = ux[u].x;
                     if (s.units[u] || g.node(u).y !== s.y || x < s.lo || x > s.hi) return;
                     if (relativeOf[u] === unitOf[s.from[0]]) return; // possible relatives belong next to the siblings
                     cost += PEOPLE[units[u].members[0]].branch === PEOPLE[s.from[0]].branch ? 150 : 600;
@@ -2614,6 +2822,27 @@
             det("מקורות", p.sources);
             det("מה עוד לבדוק", p.open_leads);
             return b;
+          }
+          // The general sources of the research, at the bottom of the page. The list itself is part of the encrypted data.
+          function drawCredits(list) {
+            if (!list.length) return;
+            $("credits").append(
+              el("details", {}, [
+                el("summary", { text: "מקורות המידע" }),
+                el(
+                  "ul",
+                  {},
+                  list.map(function (x) {
+                    var name = el("span", { text: x.name });
+                    return el("li", {}, [
+                      /^https:\/\//.test(x.url || "") ? el("a", { href: x.url, target: "_blank", rel: "noopener" }, [name]) : name,
+                      x.desc ? el("small", { text: x.desc }) : null,
+                    ]);
+                  }),
+                ),
+              ]),
+            );
+            $("credits").hidden = false;
           }
           function townBody(t) {
             var b = el("div", { class: "body" });
@@ -2844,7 +3073,26 @@
             });
 
             Object.keys(P).forEach(function (id) {
-              var p = PEOPLE[id];
+              var p = PEOPLE[id],
+                st = STACKS[id];
+              if (st) {
+                stage.append(
+                  el(
+                    "div",
+                    {
+                      class: "n more" + (st.open ? " open" : ""),
+                      "data-id": id,
+                      role: "button",
+                      tabindex: "0",
+                      "aria-expanded": st.open,
+                      style:
+                        "--c:" + col(p.branch) + ";left:" + (P[id].x - NODE_W / 2) + "px;top:" + (P[id].y - NODE_H / 2) + "px",
+                    },
+                    [el("b", { text: st.open ? "קיפול" : p.name_he }), el("small", { text: st.open ? st.kids.length + " ילדים" : "לפתיחה" })],
+                  ),
+                );
+                return;
+              }
               var y =
                 p.birth && yr(p.birth.date) ? "\u2066" + yr(p.birth.date) + "\u2069" : !/לפני/.test(years(p)) ? years(p) : "";
               stage.append(
@@ -2886,6 +3134,13 @@
                 if (branchOn(p.branch)) on[p.id] = 1;
               });
             }
+            if (on)
+              Object.keys(STACKS).forEach(function (k) {
+                var n = STACKS[k].kids.filter(function (i) {
+                  return on[i];
+                }).length;
+                if (STACKS[k].open ? n === STACKS[k].kids.length : n) on[k] = 1;
+              });
             tree.classList.toggle("focus", !!on);
             stage.querySelectorAll(".n").forEach(function (n) {
               var i = n.dataset.id;
@@ -2934,7 +3189,7 @@
               y0 = 1e9,
               y1 = -1e9;
             ids.forEach(function (i) {
-              var q = layout.pos[i];
+              var q = layout.pos[drawnId(i)];
               if (!q) return;
               x0 = Math.min(x0, q.x - NODE_W / 2);
               x1 = Math.max(x1, q.x + NODE_W / 2);
@@ -2980,7 +3235,7 @@
                 if (r.from === i) ids.push(r.to);
                 if (r.to === i) ids.push(r.from);
               });
-              ids = ids.filter(function (x) {
+              ids = ids.map(drawnId).filter(function (x) {
                 return layout.pos[x];
               });
               var cap = innerWidth <= 760 ? 0.78 : 0.95,
@@ -3079,6 +3334,21 @@
             var p = PEOPLE[n.dataset.id],
               d = p.documents || [];
             tip.innerHTML = "";
+            if (STACKS[p.id]) {
+              if (STACKS[p.id].open) return hideTip();
+              tip.append(
+                el("b", { text: "ילדים נוספים" }),
+                el(
+                  "ul",
+                  {},
+                  STACKS[p.id].kids.map(function (i) {
+                    return el("li", { text: PEOPLE[i].name_he });
+                  }),
+                ),
+              );
+              tip.classList.add("show");
+              return moveTip(e);
+            }
             tip.append(el("b", { text: p.name_he }));
             if (years(p)) tip.append(el("div", { text: years(p) }));
             if (d.length)
@@ -3117,9 +3387,38 @@
             if (e.target.closest(".tools") || !tap) return;
             var t = tap;
             tap = null;
-            if (t.id) pick("p", t.id);
+            if (STACKS[t.id]) toggleStack(t.id);
+            else if (t.id) pick("p", t.id);
             else if (sel) clear();
           });
+          tree.addEventListener("keydown", function (e) {
+            if ((e.key !== "Enter" && e.key !== " ") || !e.target.closest(".more")) return;
+            e.preventDefault();
+            toggleStack(e.target.closest(".more").dataset.id);
+          });
+          // Opens or closes a stack. The parents stay where they are on the screen; if the opened children do not
+          // fit around them, the view moves to show the whole family.
+          function toggleStack(k) {
+            var st = STACKS[k],
+              top = st.parents[0].from,
+              a = layout.pos[top];
+            st.open = !st.open;
+            hideTip();
+            drawTree();
+            var b = layout.pos[top];
+            view.x += (a.x - b.x) * view.k;
+            view.y += (a.y - b.y) * view.k;
+            if (!st.open && sel && STACK_OF[sel.id] === k) return clear();
+            mark();
+            var out =
+              st.open &&
+              st.kids.some(function (i) {
+                var x = layout.pos[i].x * view.k + view.x;
+                return x < (NODE_W / 2) * view.k || x > tree.clientWidth - (NODE_W / 2) * view.k;
+              });
+            if (out) fitIds(st.kids.concat(k, top), Math.max(view.k, 0.3));
+            else apply();
+          }
           tree.addEventListener("pointerup", up);
           tree.addEventListener("pointercancel", up);
           $("zi").onclick = function () {
@@ -3666,6 +3965,10 @@
             if (k === "p" && !visible(id)) {
               setFam("all", true);
             }
+            if (k === "p" && drawnId(id) !== id) {
+              STACKS[STACK_OF[id]].open = true;
+              drawTree();
+            }
             sel = { k: k, id: id };
             history.replaceState(
               null,
@@ -3877,12 +4180,13 @@
           try {
             saved = localStorage.getItem("familyTreeFamily.v1");
           } catch (e) {}
+          drawCredits(DATA.meta.sources_list || []);
           if (DATA.meta.last_updated) $("upd").textContent = "עודכן " + DATA.meta.last_updated.split("-").reverse().join(".");
           var h = decodeURIComponent(location.hash.slice(1)),
             q = new URLSearchParams(location.search).get("q"),
             place = /^place=/.test(h) ? TOWNS[h.slice(6)] : q ? townOf(q) : null;
           setFam(saved === "all" || FAM[saved] ? saved : Object.keys(FAM)[0] || "all");
-          if (PEOPLE[h]) pick("p", h);
+          if (PEOPLE[h] && !STACKS[h]) pick("p", h);
           else if (place) pick("t", place.id);
           var savedEra;
           try {
