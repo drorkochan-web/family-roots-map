@@ -451,14 +451,25 @@
         font: inherit;
         direction: ltr;
       }
-      .leaflet-tile-pane {
+      .v-land .leaflet-tile-pane {
         filter: grayscale(1) contrast(0.75) brightness(1.18);
       }
       .tiles .leaflet-overlay-pane {
         opacity: 0;
       }
+      .v-street.tiles .cn,
+      .v-land.tiles .cn,
       .cn.x {
         display: none;
+      }
+      /* Over satellite images the borders become thin light lines. */
+      .v-sat.tiles:not(.near) .leaflet-overlay-pane {
+        opacity: 1;
+      }
+      .v-sat.tiles .leaflet-overlay-pane path {
+        fill-opacity: 0;
+        stroke-opacity: 0.45;
+        stroke-width: 1;
       }
       .cn {
         color: #9198a2;
@@ -535,8 +546,76 @@
         font: 11px Arial;
         color: var(--soft);
       }
+      .v-sat.tiles .cn {
+        color: #fff;
+        opacity: 0.85;
+        text-shadow: 0 0 4px #000;
+      }
+      .v-sat.tiles .lab {
+        color: #fff;
+        text-shadow:
+          0 0 3px #000,
+          0 0 3px #000,
+          0 0 4px #000;
+      }
       #mapbox .tools {
         z-index: 1000;
+      }
+      #mbar {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        left: 10px;
+        z-index: 1000;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        pointer-events: none;
+      }
+      #views,
+      #only {
+        display: flex;
+        pointer-events: auto;
+        background: #fff;
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+      }
+      #only[hidden] {
+        display: none;
+      }
+      #mbar button {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 36px;
+        padding: 0 12px;
+        font-size: 14px;
+        white-space: nowrap;
+        color: var(--soft);
+        border-radius: 7px;
+      }
+      #mbar button:hover {
+        color: var(--ink);
+      }
+      #views button[aria-pressed="true"] {
+        color: var(--ink);
+        font-weight: 600;
+        background: #eceef1;
+      }
+      #only i {
+        width: 14px;
+        height: 14px;
+        box-sizing: border-box;
+        border-radius: 50%;
+        border: 3px solid color-mix(in srgb, var(--c) 75%, #fff);
+      }
+      #only button[aria-pressed="true"] {
+        color: var(--ink);
+        font-weight: 600;
+        background: color-mix(in srgb, var(--c) 14%, #fff);
+      }
+      #only button[aria-pressed="true"] i {
+        background: var(--c);
       }
       @media (max-width: 760px) {
         body {
@@ -1002,6 +1081,25 @@
           width: 16px;
           height: 12px;
         }
+        #mbar {
+          top: 4px;
+          right: 0;
+          left: 0;
+          padding: 0 6px;
+          gap: 6px;
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          scrollbar-width: none;
+          pointer-events: auto;
+        }
+        #views,
+        #only {
+          flex: none;
+        }
+        #mbar button {
+          min-height: 40px;
+          padding: 0 9px;
+        }
       }
       .ph {
         padding: 0;
@@ -1333,6 +1431,10 @@
     <section id="mapbox" aria-label="מפה">
       <div id="map"></div>
       <div id="upd"></div>
+      <div id="mbar">
+        <div id="views" role="group" aria-label="תצוגת המפה"></div>
+        <div id="only" role="group" aria-label="סינון לפי ענף"></div>
+      </div>
       <div class="tools">
         <button class="w" id="mfit">כל המפה</button><button class="z" id="mzi" aria-label="הגדלת המפה">+</button
         ><button class="z" id="mzo" aria-label="הקטנת המפה">−</button>
@@ -1682,6 +1784,7 @@
             FAM = DATA.meta.families,
             REL,
             active = {},
+            only = {},
             fam = "all",
             sel = null,
             query = "",
@@ -2042,11 +2145,16 @@
               ).indexOf(norm(query)) >= 0
             );
           }
+          // The branch filter on the map: nothing chosen means every branch of the current family.
+          function branchOn(b) {
+            return active[b] && (!Object.keys(only).length || !!only[b]);
+          }
           function townShown(t) {
             return (
-              t.branches.some(function (b) {
-                return active[b];
-              }) || t.people.some(visible)
+              t.branches.some(branchOn) ||
+              t.people.some(function (i) {
+                return PEOPLE[i] && branchOn(PEOPLE[i].branch);
+              })
             );
           }
           function townHit(t) {
@@ -2497,6 +2605,11 @@
               DATA.people.forEach(function (p) {
                 if (hit(p)) on[p.id] = 1;
               });
+            } else if (Object.keys(only).length) {
+              on = {};
+              DATA.people.forEach(function (p) {
+                if (branchOn(p.branch)) on[p.id] = 1;
+              });
             }
             tree.classList.toggle("focus", !!on);
             stage.querySelectorAll(".n").forEach(function (n) {
@@ -2761,6 +2874,19 @@
             ["הונגריה", 46.7, 19.6],
             ["אוקראינה", 49.3, 29],
             ["אנגליה", 53, -1.5],
+            ["ישראל", 30.6, 34.8],
+            ["גרמניה", 51.2, 10.2],
+            ["אוסטריה", 47.5, 14.4],
+            ["סלובקיה", 48.7, 19.5],
+            ["רומניה", 45.9, 24.9],
+            ["בלארוס", 53.5, 28],
+            ["ליטא", 55.3, 23.9],
+            ["רוסיה", 55.5, 39],
+            ["צרפת", 46.7, 2.5],
+            ["איטליה", 43.2, 12.2],
+            ["יוון", 39.4, 22.1],
+            ["טורקיה", 39, 34.5],
+            ["מצרים", 27.5, 29.5],
           ];
           CN.forEach(function (c) {
             c.m = L.marker([c[1], c[2]], {
@@ -2770,14 +2896,83 @@
               icon: L.divIcon({ className: "cn", html: c[0] }),
             }).addTo(map);
           });
-          // Street detail appears only when zoomed in; the quiet outline map serves every other zoom and works offline.
-          var tiles = L.tileLayer(
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-            { minZoom: GEO ? 9 : 2, maxZoom: 19, attribution: "Tiles &copy; Esri" },
-          ).addTo(map);
-          tiles.on("tileload", function () {
-            if (!GEO || map.getZoom() >= 9) $("map").classList.add("tiles");
+          // Map views. The outline map is always underneath, so a view whose tiles fail to load still shows a map.
+          // In the countries view, street detail appears only when zoomed in.
+          var ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/",
+            VIEWS = {
+              land: { label: "מדינות", tiles: "World_Street_Map", from: GEO ? 9 : 0, by: "Tiles &copy; Esri" },
+              street: { label: "רחובות", tiles: "World_Street_Map", from: 0, by: "Tiles &copy; Esri" },
+              sat: { label: "לוויין", tiles: "World_Imagery", from: 0, by: "Tiles &copy; Esri, Maxar, Earthstar Geographics" },
+            },
+            mapView = "land",
+            tiles;
+          function setView(v) {
+            mapView = VIEWS[v] ? v : "land";
+            try {
+              localStorage.setItem("familyTreeMapView.v1", mapView);
+            } catch (e) {}
+            Object.keys(VIEWS).forEach(function (k) {
+              $("map").classList.toggle("v-" + k, k === mapView);
+            });
+            $("map").classList.remove("tiles");
+            document.querySelectorAll("#views button").forEach(function (b) {
+              b.setAttribute("aria-pressed", b.dataset.v === mapView);
+            });
+            if (tiles) tiles.remove();
+            var o = VIEWS[mapView];
+            var layer = (tiles = L.tileLayer(ESRI + o.tiles + "/MapServer/tile/{z}/{y}/{x}", {
+              minZoom: o.from,
+              maxZoom: 19,
+              attribution: o.by,
+            }));
+            tiles.on("tileload", function () {
+              if (tiles === layer && map.getZoom() >= o.from) $("map").classList.add("tiles");
+            });
+            tiles.addTo(map);
+          }
+          Object.keys(VIEWS).forEach(function (k) {
+            $("views").append(
+              el("button", {
+                "data-v": k,
+                text: VIEWS[k].label,
+                on: function () {
+                  setView(k);
+                },
+              }),
+            );
           });
+          var savedView;
+          try {
+            savedView = localStorage.getItem("familyTreeMapView.v1");
+          } catch (e) {}
+          setView(savedView);
+          function drawOnly(l) {
+            $("only").innerHTML = "";
+            $("only").hidden = l.length < 2;
+            l.forEach(function (b) {
+              $("only").append(
+                el(
+                  "button",
+                  {
+                    style: "--c:" + BR[b].color,
+                    "aria-pressed": "false",
+                    on: function () {
+                      if (only[b]) delete only[b];
+                      else only[b] = true;
+                      if (Object.keys(only).length === l.length) only = {};
+                      $("only")
+                        .querySelectorAll("button")
+                        .forEach(function (n, i) {
+                          n.setAttribute("aria-pressed", !!only[l[i]]);
+                        });
+                      clear();
+                    },
+                  },
+                  [el("i"), BR[b].label.split(" – ")[1]],
+                ),
+              );
+            });
+          }
           var pins = L.layerGroup().addTo(map);
           function onTowns() {
             if (!sel)
@@ -2798,7 +2993,8 @@
             return sel.k === "t" ? [sel.id] : PEOPLE[sel.id].towns;
           }
           function drawPins() {
-            if (GEO && map.getZoom() < 9) $("map").classList.remove("tiles");
+            if (map.getZoom() < VIEWS[mapView].from) $("map").classList.remove("tiles");
+            $("map").classList.toggle("near", map.getZoom() >= 8);
             pins.clearLayers();
             var on = onTowns(),
               cl = [];
@@ -2824,6 +3020,12 @@
               .map(function (c) {
                 return [c.q.x - 8, c.q.y - 8, c.q.x + 8, c.q.y + 8];
               });
+            // Labels also keep clear of the map's own buttons.
+            var frame = $("map").getBoundingClientRect();
+            [$("views"), $("only")].forEach(function (n) {
+              var r = n.getBoundingClientRect();
+              boxes.push([r.left - frame.left, r.top - frame.top, r.right - frame.left, r.bottom - frame.top]);
+            });
             cl.forEach(function (c) {
               var n = new Set(
                   c.t.flatMap(function (t) {
@@ -2837,7 +3039,9 @@
                       return t.branches;
                     }),
                   ),
-                );
+                ).filter(function (b, i, all) {
+                  return branchOn(b) || !all.some(branchOn);
+                });
               if (!c.hot) s = 10;
               var ex = c.t.length,
                 name =
@@ -2913,6 +3117,7 @@
                   return b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3];
                 });
               c.m.getElement().classList.toggle("x", x);
+              if (!x) boxes.push(b);
             });
           }
           function focusMap(still) {
@@ -2928,9 +3133,10 @@
                 return [t.lat, t.lng];
               });
             if (sel && !on.length) return drawPins();
-            var small = map.getSize().y < 230;
+            var small = map.getSize().y < 230,
+              top = $("mbar").offsetHeight + (small ? 16 : 34);
             map.fitBounds(L.latLngBounds(l), {
-              paddingTopLeft: [28, small ? 14 : 50],
+              paddingTopLeft: [28, top],
               paddingBottomRight: [40, small ? 14 : 70],
               maxZoom: sel ? 6.5 : 7,
               animate: false,
@@ -2947,7 +3153,7 @@
                     return [t.lat, t.lng];
                   }),
               ),
-              { padding: [40, 28] },
+              { paddingTopLeft: [40, $("mbar").offsetHeight + 34], paddingBottomRight: [40, 28] },
             );
           };
           $("mzi").onclick = function () {
@@ -2996,6 +3202,8 @@
             document.querySelectorAll("#fam button").forEach(function (b) {
               b.setAttribute("aria-pressed", b.dataset.f === f);
             });
+            only = {};
+            drawOnly(l);
             var K = $("key");
             K.innerHTML = "";
             l.forEach(function (b) {
