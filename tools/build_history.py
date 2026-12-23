@@ -12,7 +12,7 @@ The only hand-drawn shape is West Galicia (1795-1809), which follows the Pilica,
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 from shapely.geometry import Polygon, box, mapping, shape
-from shapely.ops import unary_union
+from shapely.ops import polylabel, unary_union
 
 SRC, NODE, EXTRA, OUT = sys.argv[1:5]
 YEARS = [1800, 1815, 1872, 1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2010]
@@ -21,7 +21,11 @@ WEST_GALICIA = Polygon([(19.6, 50.4), (19.69, 50.77), (19.87, 51.09), (19.88, 51
     (21.19, 51.78), (21.28, 51.86), (21.2, 52.15), (21.1, 52.4), (21.4, 52.6), (22.3, 52.65), (23.2, 52.25), (23.65, 52.08),
     (23.6, 51.5), (24.1, 50.85), (23.0, 50.4), (21.7, 50.3), (20.3, 50.0)])
 
-# Only these states are filled with their flag; the rest stay neutral, to keep the map calm.
+# Only these states are coloured; the rest stay neutral, to keep the map calm. Each keeps one colour from its flag
+# through all the years (Russia and the USSR share one), chosen so that neighbours never look alike.
+COLORS = {"austria_e": "#f0b429", "ah": "#f0b429", "hungary": "#2f9e63", "poland": "#f08bb4", "ukraine": "#3f8ee0",
+    "russia_e": "#b3261e", "soviet": "#b3261e", "ussr": "#b3261e", "russia": "#b3261e", "czechoslovakia": "#5b6fb5",
+    "czechia": "#5b6fb5", "prussia": "#5a5f66"}
 FOCUS = {"austria_e", "ah", "hungary", "russia_e", "soviet", "ussr", "russia", "poland", "ukraine", "czechoslovakia", "czechia"}
 # id: (Hebrew name, flag)
 UNITS = {
@@ -134,6 +138,19 @@ def named(y, *names):
     return unary_union([g for n, _, g in load(y) if n in names]).buffer(0.02)
 
 
+def spots(g):
+    """Points deep inside the state and inside the region, best first: places for its name on the map."""
+    g = g.intersection(box(11, 44, 38, 57))
+    out = []
+    while len(out) < 8 and not g.is_empty:
+        big = max(getattr(g, "geoms", [g]), key=lambda x: x.area)
+        if big.area < 0.3: break
+        c = polylabel(big, 0.1)
+        out.append([round(c.y, 2), round(c.x, 2)])
+        g = g.difference(c.buffer(1.3))
+    return out
+
+
 def year(y):
     U = {}
     for n, s, g in load(y):
@@ -189,7 +206,7 @@ def year(y):
         if done: g = g.difference(unary_union(done))
         done.append(g)
         g = unary_union([p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area > 0.004])
-        if not g.is_empty: feats.append({"type": "Feature", "properties": {"u": k, "f": 1} if k in FOCUS or (k == "prussia" and y == 1800) else {"u": k}, "geometry": mapping(g)})
+        if not g.is_empty: feats.append({"type": "Feature", "properties": {"u": k, "at": spots(g)} if k in FOCUS or (k == "prussia" and y == 1800) else {"u": k}, "geometry": mapping(g)})
     with tempfile.TemporaryDirectory() as t:
         json.dump({"type": "FeatureCollection", "features": feats}, open(t + "/a.json", "w"))
         subprocess.run([f"{NODE}/.bin/mapshaper", t + "/a.json", "snap", "snap-interval=0.01", "-simplify", "visvalingam", "interval=2500", "keep-shapes",
@@ -220,7 +237,6 @@ DRAWN = {
     "serbia_k": bars("#c6363c", "#0c4076", "#fff"), "yugoslavia": bars("#1f4aa0", "#fff", "#d2232a"),
     "egypt_k": bars("#0b7a3e") + CRESCENT.format(c="#0b7a3e") + star(19, 10, 1.8, "#fff"),
 }
-WHOLE = {"GB", "CH", "IL", "TR", "SE", "NO", "DK", "FI", "IS", "GR", "US", "ottoman", "ussr", "greece_k", "egypt_k", "AL", "MK", "SA", "KZ", "GE", "CY", "MA", "TN", "BA"}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
@@ -238,7 +254,6 @@ if __name__ == "__main__":
             s = open(f"{NODE}/country-flag-icons/3x2/{f}.svg").read()
             assert " id=" not in s and "style" not in s, f
             flags[f] = {"box": re.search(r'viewBox="([^"]+)"', s)[1], "svg": re.search(r"<svg[^>]*>(.*)</svg>", s, re.S)[1].strip()}
-        if f in WHOLE: flags[f]["whole"] = True
-    json.dump({"years": YEARS, "units": {u: UNITS[u] for u in sorted(used - {"none"})}, "flags": flags},
+    json.dump({"years": YEARS, "units": {u: UNITS[u] for u in sorted(used - {"none"})}, "flags": flags, "colors": COLORS},
               open(f"{OUT}/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
     print("index", os.path.getsize(f"{OUT}/index.json") // 1024, "KB")

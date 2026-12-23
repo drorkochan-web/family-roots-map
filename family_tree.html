@@ -606,8 +606,14 @@
         stroke-opacity: 0.4;
       }
       .leaflet-history-pane .own {
-        fill-opacity: 0.42;
-        stroke: #5b646e;
+        fill-opacity: 0.5;
+        stroke: #23282e;
+        stroke-width: 2.4;
+        stroke-opacity: 0.9;
+        stroke-linejoin: round;
+      }
+      .v-sat.tiles .leaflet-history-pane .own {
+        stroke: #fff;
       }
       .near .leaflet-history-pane .own {
         fill-opacity: 0.14;
@@ -676,6 +682,36 @@
         align-items: center;
         gap: 8px;
         padding: 3px 0;
+      }
+      #flags div::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--c) 65%, #fff);
+      }
+      /* a state's name and flag, written on its territory */
+      .state {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: max-content !important;
+        height: auto !important;
+        transform: translate(-50%, -50%);
+        direction: rtl;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+        text-shadow:
+          0 0 4px #fff,
+          0 0 4px #fff,
+          0 0 4px #fff;
+        pointer-events: none !important;
+      }
+      .state svg {
+        width: 22px;
+        height: 15px;
+        box-shadow: 0 0 0 1px #fff;
       }
       #flags svg {
         flex: none;
@@ -3227,11 +3263,9 @@
                 throw e;
               }));
           }
-          function flagSvg(f, tag, attrs) {
-            var F = HIST.flags[f],
-              n = svgEl(tag, attrs);
-            n.setAttribute("viewBox", F.box);
-            n.setAttribute("preserveAspectRatio", F.whole ? "xMidYMid slice" : "none");
+          function flagOf(u) {
+            var F = HIST.flags[HIST.units[u][1]],
+              n = svgEl("svg", { viewBox: F.box, preserveAspectRatio: "none" });
             n.innerHTML = F.svg;
             return n;
           }
@@ -3286,10 +3320,9 @@
               eraLayer = L.geoJSON(g, {
                 renderer: eraSvg,
                 pane: "history",
-                noClip: true, // clipping would move the flag whenever the map moves
                 style: function (f) {
-                  return f.properties.f
-                    ? { className: "own", fillColor: "url(#flag-" + HIST.units[f.properties.u][1] + ")" }
+                  return f.properties.at
+                    ? { className: "own", fillColor: HIST.colors[f.properties.u] }
                     : { fillColor: "#dfe2e6" };
                 },
                 onEachFeature: function (f, l) {
@@ -3298,14 +3331,11 @@
                 },
               }).addTo(map);
               eraLayer.eachLayer(function (l) {
-                if (l.feature.properties.f) l.bringToFront();
+                if (l.feature.properties.at) l.bringToFront();
               });
               var svg = eraSvg._container;
               if (!svg.querySelector("defs")) {
                 var defs = svgEl("defs", {});
-                Object.keys(HIST.flags).forEach(function (f) {
-                  defs.append(flagSvg(f, "pattern", { id: "flag-" + f, width: 1, height: 1 }));
-                });
                 // The layer covers central and eastern Europe and fades out around it.
                 var fade = svgEl("radialGradient", { id: "fade" }),
                   mask = svgEl("mask", { id: "region", maskUnits: "userSpaceOnUse" });
@@ -3340,7 +3370,7 @@
           function unitAt(lat, lng) {
             var hit = null;
             eraLayer.eachLayer(function (l) {
-              if (hit || !l.feature.properties.f || !l.getBounds().contains([lat, lng])) return;
+              if (hit || !l.feature.properties.at || !l.getBounds().contains([lat, lng])) return;
               var g = l.feature.geometry;
               (g.type === "Polygon" ? [g.coordinates] : g.coordinates).forEach(function (p) {
                 if (
@@ -3381,7 +3411,7 @@
                 return n[b] - n[a];
               })
               .forEach(function (u) {
-                K.append(el("div", {}, [flagSvg(HIST.units[u][1], "svg", {}), el("span", { text: HIST.units[u][0] })]));
+                K.append(el("div", { style: "--c:" + HIST.colors[u] }, [flagOf(u), el("span", { text: HIST.units[u][0] })]));
               });
             K.append(
               el("a", {
@@ -3391,6 +3421,42 @@
                 text: "מקור הגבולות",
               }),
             );
+          }
+          var stateNames = L.layerGroup().addTo(map);
+          // Each state's name goes on the first of its spots that is in view and free of pins and labels.
+          function nameStates(boxes) {
+            stateNames.clearLayers();
+            if (!eraLayer) return;
+            var z = map.getSize();
+            eraLayer.eachLayer(function (l) {
+              var p = l.feature.properties;
+              if (!p.at) return;
+              var box,
+                name = HIST.units[p.u][0],
+                w = name.length * 4 + 18;
+              var at = p.at.find(function (c) {
+                var q = map.latLngToContainerPoint(c),
+                  b = (box = [q.x - w, q.y - 11, q.x + w, q.y + 11]);
+                return (
+                  b[0] > 4 &&
+                  b[1] > 4 &&
+                  b[2] < z.x - 4 &&
+                  b[3] < z.y - 4 &&
+                  !boxes.some(function (o) {
+                    return b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3];
+                  })
+                );
+              });
+              if (!at) return;
+              boxes.push(box);
+              var m = L.marker(at, {
+                interactive: false,
+                keyboard: false,
+                zIndexOffset: -5000,
+                icon: L.divIcon({ className: "", iconSize: [0, 0], html: el("div", { class: "state" }, [flagOf(p.u), name]) }),
+              });
+              stateNames.addLayer(m);
+            });
           }
           $("hist").onclick = function () {
             setEra(era ? null : 1900);
@@ -3536,6 +3602,7 @@
               });
               pins.addLayer(m);
             });
+            nameStates(boxes);
             CN.forEach(function (c) {
               var q = map.latLngToContainerPoint([c[1], c[2]]),
                 w = c[0].length * 4 + 4,
