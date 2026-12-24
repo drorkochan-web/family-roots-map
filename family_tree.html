@@ -1818,6 +1818,402 @@
           width: 100%;
         }
       }
+      /* photos: strip on a person's card, enlarged on hover; the full gallery; one photo with numbered people */
+      .strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 2px 0 12px;
+      }
+      .strip .ph {
+        float: none;
+        margin: 0;
+        width: 88px;
+        height: 88px;
+      }
+      #peek {
+        position: fixed;
+        z-index: 2700;
+        pointer-events: none;
+        background: #fff;
+        border-radius: 10px;
+        padding: 6px;
+        box-shadow: 0 12px 40px rgba(22, 25, 29, 0.35);
+        display: none;
+      }
+      #peek.show {
+        display: block;
+      }
+      #peek img {
+        display: block;
+        border-radius: 6px;
+        max-width: min(440px, 60vw);
+        max-height: min(460px, 70vh);
+      }
+      #peek div {
+        padding: 6px 6px 2px;
+        font-size: 14px;
+        max-width: 440px;
+      }
+      #galbtn {
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid #c6cbd2;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      #galbtn:hover {
+        border-color: var(--ink);
+      }
+      #galbtn[hidden] {
+        display: none;
+      }
+      #gal,
+      #pv {
+        position: fixed;
+        inset: 0;
+        display: none;
+        background: #fff;
+      }
+      #gal {
+        z-index: 2600;
+        flex-direction: column;
+      }
+      #pv {
+        z-index: 2750;
+      }
+      #gal.open,
+      #pv.open {
+        display: flex;
+      }
+      .g-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 24px;
+        padding: 10px 24px 0;
+        border-bottom: 1px solid var(--hair);
+      }
+      .g-head h2 {
+        margin: 0;
+        font-size: 21px;
+      }
+      #g-tabs {
+        display: flex;
+        gap: 22px;
+      }
+      #g-tabs button {
+        min-height: 48px;
+        color: var(--soft);
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+      }
+      #g-tabs button[aria-pressed="true"] {
+        color: var(--ink);
+        font-weight: 600;
+        border-color: var(--ink);
+      }
+      #g-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-inline-start: auto;
+      }
+      #g-filters select {
+        font: inherit;
+        color: inherit;
+        height: 44px;
+        max-width: 210px;
+        border: 1px solid #c6cbd2;
+        border-radius: 8px;
+        background: #fff;
+        padding: 0 10px;
+      }
+      .g-close {
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid #c6cbd2;
+        border-radius: 8px;
+      }
+      #g-body {
+        flex: 1;
+        overflow: auto;
+        padding: 4px 24px 40px;
+      }
+      #g-body h3 {
+        font-size: 18px;
+        margin: 22px 0 10px;
+      }
+      #g-body .g-lead {
+        margin: 16px 0 0;
+        max-width: 62ch;
+      }
+      .g-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 22px 18px;
+        align-items: flex-start;
+      }
+      .g-tile {
+        width: min-content;
+        cursor: zoom-in;
+      }
+      .g-tile img {
+        display: block;
+        height: 210px;
+        width: auto;
+        min-width: 120px;
+        max-width: calc(100vw - 48px);
+        object-fit: cover;
+        border-radius: 6px;
+        background: var(--fill);
+      }
+      .g-tile:hover img {
+        box-shadow: 0 6px 20px rgba(22, 25, 29, 0.28);
+      }
+      .g-tile b,
+      .g-tile small {
+        display: block;
+        font-weight: 600;
+        font-size: 15px;
+        line-height: 1.35;
+        margin-top: 6px;
+      }
+      .g-tile small {
+        font-weight: 400;
+        font-size: 14px;
+        color: var(--soft);
+        margin-top: 1px;
+      }
+      .g-tile small.q {
+        color: var(--lead);
+      }
+      #pv-pic {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        background: #24282e;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        padding: 16px 64px;
+      }
+      #pv-frame {
+        position: relative;
+        display: flex;
+        max-width: 100%;
+        max-height: 100%;
+      }
+      #pv-frame img {
+        display: block;
+        object-fit: contain;
+      }
+      .mark {
+        position: absolute;
+        width: 28px;
+        height: 28px;
+        margin: -30px 0 0 -14px;
+        border-radius: 50%;
+        background: #fff;
+        color: var(--ink);
+        border: 2px solid var(--ink);
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .mark.on {
+        background: #ffd54a;
+        transform: scale(1.2);
+        z-index: 2;
+      }
+      .pv-nav {
+        position: absolute;
+        top: 50%;
+        width: 48px;
+        height: 64px;
+        margin-top: -32px;
+        color: #fff;
+        font-size: 38px;
+        line-height: 1;
+        text-align: center;
+      }
+      .pv-nav:focus-visible {
+        outline-color: #fff;
+      }
+      #pv-prev {
+        right: 6px;
+      }
+      #pv-next {
+        left: 6px;
+      }
+      #pv-side {
+        width: 350px;
+        overflow: auto;
+        padding: 14px 22px 24px;
+      }
+      #pv-side .g-close {
+        display: block;
+        margin-inline-start: auto;
+      }
+      #pv-side h2 {
+        font-size: 21px;
+        line-height: 1.3;
+        margin: 10px 0 2px;
+      }
+      #pv-side p {
+        margin: 10px 0;
+      }
+      .who {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .who li {
+        border-top: 1px solid var(--hair);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+      }
+      .who li > button {
+        flex: 1;
+        min-height: 44px;
+      }
+      .who li.on {
+        background: #fff6d6;
+      }
+      .who i {
+        font-style: normal;
+        font-weight: 700;
+        min-width: 24px;
+        text-align: center;
+      }
+      .tell {
+        margin-top: 14px;
+        padding: 14px;
+        background: var(--fill);
+        border-radius: 8px;
+      }
+      .tell label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      .tell input {
+        width: 100%;
+        height: 46px;
+        border: 1px solid #a4abb5;
+        border-radius: 8px;
+        padding: 0 12px;
+        background: #fff;
+      }
+      .tell div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .tell a,
+      .tell button {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--ink);
+        display: inline-flex;
+        align-items: center;
+        text-decoration: none;
+        color: inherit;
+      }
+      .tell a {
+        background: var(--ink);
+        color: #fff;
+      }
+      @media (max-width: 760px) {
+        #galbtn {
+          order: 1;
+          padding: 0;
+          border: 0;
+          text-decoration: underline;
+          text-underline-offset: 4px;
+        }
+        .strip .ph {
+          width: 76px;
+          height: 76px;
+        }
+        .g-head {
+          padding: 8px 16px 0;
+          gap: 4px 16px;
+        }
+        .g-head .g-close {
+          order: -1;
+          margin-inline-start: auto;
+        }
+        .g-head h2 {
+          order: -2;
+        }
+        #g-tabs {
+          width: 100%;
+        }
+        #g-filters {
+          width: 100%;
+          margin: 0 0 4px;
+          flex-wrap: nowrap;
+        }
+        #g-filters select {
+          flex: 1;
+          min-width: 0;
+          padding: 0 4px;
+        }
+        #g-body {
+          padding: 0 16px 32px;
+        }
+        .g-row {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 18px 12px;
+        }
+        .g-tile {
+          width: auto;
+        }
+        .g-tile img {
+          width: 100%;
+          height: 170px;
+          min-width: 0;
+        }
+        #pv {
+          flex-direction: column;
+        }
+        #pv-pic {
+          flex: none;
+          height: 52dvh;
+          padding: 8px;
+        }
+        .pv-nav {
+          background: rgba(22, 25, 29, 0.55);
+          border-radius: 8px;
+          width: 40px;
+          height: 52px;
+          top: auto;
+          bottom: 8px;
+          font-size: 30px;
+        }
+        .mark {
+          width: 22px;
+          height: 22px;
+          margin: -23px 0 0 -11px;
+          font-size: 12px;
+          border-width: 1.5px;
+        }
+        #pv-side {
+          width: auto;
+          flex: 1;
+          padding: 10px 16px 24px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1851,6 +2247,7 @@
         <input id="q" type="search" placeholder="חיפוש אדם או מקום" aria-label="חיפוש אדם או מקום" autocomplete="off" />
         <div id="hits"></div>
       </div>
+      <button id="galbtn" hidden>תמונות</button>
       <button id="logout" hidden title="שכח את הסיסמה במכשיר הזה">יציאה</button>
     </header>
     <main id="tree" aria-label="עץ">
@@ -1919,6 +2316,25 @@
         <div id="v-body"></div>
       </div>
     </div>
+
+    <div id="gal" role="dialog" aria-modal="true" aria-labelledby="g-title">
+      <div class="g-head">
+        <h2 id="g-title">תמונות</h2>
+        <div id="g-tabs"></div>
+        <div id="g-filters"></div>
+        <button class="g-close" id="g-close" type="button">סגירה</button>
+      </div>
+      <div id="g-body"></div>
+    </div>
+    <div id="pv" role="dialog" aria-modal="true" aria-label="תמונה מוגדלת">
+      <div id="pv-pic">
+        <div id="pv-frame"></div>
+        <button class="pv-nav" id="pv-prev" aria-label="לתמונה הקודמת">›</button>
+        <button class="pv-nav" id="pv-next" aria-label="לתמונה הבאה">‹</button>
+      </div>
+      <div id="pv-side"></div>
+    </div>
+    <div id="peek" aria-hidden="true"></div>
 
     <script src="lib/dagre.min.js"></script>
     <script src="lib/leaflet.js"></script>
@@ -2242,9 +2658,394 @@
               })
               .catch(function () {});
           }
-          function openPhoto(p, x) {
-            openDoc({ title: p.name_he + (x.caption ? " – " + x.caption : ""), enc: x.enc, mime: x.mime, file: x.file });
+          // One collection for all photos: portraits (people[].photos) and shared photos (DATA.photos). In a shared photo,
+          // faces[] = { x, y (top of the head, fraction of the picture), id (certain only) or guess (text, never linked) }.
+          function shots() {
+            if (shots.all) return shots.all;
+            var a = [];
+            DATA.people.forEach(function (p) {
+              photosOf(p).forEach(function (x) {
+                a.push({ pic: x, title: x.caption || p.name_he, date: x.date, year: x.year, note: x.note, source: x.source, faces: [{ id: p.id }], branch: p.branch });
+              });
+            });
+            if (KEY)
+              (DATA.photos || []).forEach(function (x) {
+                a.push(Object.assign({ pic: x }, x));
+              });
+            return (shots.all = a);
           }
+          function known(s) {
+            return s.faces
+              .map(function (f) {
+                return f.id;
+              })
+              .filter(function (i) {
+                return PEOPLE[i];
+              });
+          }
+          function unknown(s) {
+            return s.faces.some(function (f) {
+              return !PEOPLE[f.id];
+            });
+          }
+          // ---- enlarging on hover (mouse and keyboard only; on a phone a tap opens the photo) ----
+          var peekFor = null;
+          function peek(btn, s) {
+            if (!matchMedia("(hover: hover)").matches) return;
+            peekFor = btn;
+            decryptFile(s.pic.enc, s.pic.mime)
+              .then(function (u) {
+                if (peekFor !== btn) return;
+                var k = $("peek"),
+                  im = el("img", { src: u, alt: "" });
+                k.innerHTML = "";
+                k.append(im, el("div", { text: [s.title, s.date].filter(Boolean).join(" · ") }));
+                im.decode().then(function () {
+                  if (peekFor !== btn || !btn.isConnected) return;
+                  k.classList.add("show");
+                  var r = btn.getBoundingClientRect(),
+                    w = k.offsetWidth,
+                    t = k.offsetHeight,
+                    x = r.left - w - 12;
+                  if (x < 8) x = r.right + 12;
+                  k.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + "px";
+                  k.style.top = Math.max(8, Math.min(innerHeight - t - 8, r.top + r.height / 2 - t / 2)) + "px";
+                });
+              })
+              .catch(function () {});
+          }
+          function unpeek() {
+            peekFor = null;
+            $("peek").classList.remove("show");
+          }
+          function strip(p) {
+            var l = shots().filter(function (s) {
+              return known(s).indexOf(p.id) >= 0;
+            });
+            if (!l.length) return null;
+            return el(
+              "div",
+              { class: "strip" },
+              l.map(function (s) {
+                var im = el("img", { alt: s.title });
+                setThumb(im, s.pic);
+                var b = el(
+                  "button",
+                  {
+                    class: "ph",
+                    "aria-label": "הגדלת התמונה: " + s.title,
+                    on: function () {
+                      openShot(s, l);
+                    },
+                  },
+                  [im],
+                );
+                b.addEventListener("mouseenter", function () {
+                  peek(b, s);
+                });
+                b.addEventListener("mouseleave", unpeek);
+                return b;
+              }),
+            );
+          }
+          // ---- one photo, large, with numbered people ----
+          var pvList = [],
+            pvAt = 0,
+            pvBack = null;
+          function openShot(s, list) {
+            unpeek();
+            if (!$("pv").classList.contains("open")) pvBack = document.activeElement;
+            pvList = list;
+            pvAt = list.indexOf(s);
+            $("pv").classList.add("open");
+            drawShot();
+            $("pv-side").querySelector(".g-close").focus();
+          }
+          function closeShot() {
+            $("pv").classList.remove("open");
+            $("pv-frame").innerHTML = "";
+            if (pvBack && pvBack.isConnected) pvBack.focus();
+          }
+          function stepShot(d) {
+            pvAt = (pvAt + d + pvList.length) % pvList.length;
+            drawShot();
+          }
+          function sizeShot() {
+            var im = $("pv-frame").querySelector("img");
+            if (!im || !im.naturalWidth) return;
+            var c = getComputedStyle($("pv-pic")),
+              w = $("pv-pic").clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight),
+              t = $("pv-pic").clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom),
+              k = Math.min(w / im.naturalWidth, t / im.naturalHeight, 2);
+            im.style.width = im.naturalWidth * k + "px";
+            im.style.height = im.naturalHeight * k + "px";
+          }
+          function drawShot() {
+            var s = pvList[pvAt],
+              side = $("pv-side"),
+              frame = $("pv-frame"),
+              ask = unknown(s),
+              marks = [],
+              rows = [],
+              chosen = -1,
+              form = null;
+            frame.innerHTML = "";
+            side.innerHTML = "";
+            side.scrollTop = 0;
+            $("pv-prev").hidden = $("pv-next").hidden = pvList.length < 2;
+            var im = el("img", { alt: s.title });
+            frame.append(im);
+            im.addEventListener("load", sizeShot);
+            decryptFile(s.pic.enc, s.pic.mime).then(function (u) {
+              im.src = u;
+            });
+            function choose(i) {
+              chosen = i;
+              marks.forEach(function (m, j) {
+                if (m) m.classList.toggle("on", i === j);
+              });
+              rows.forEach(function (m, j) {
+                m.classList.toggle("on", i === j);
+              });
+              if (form) form.hidden = i < 0 || !!PEOPLE[s.faces[i].id];
+              if (form && !form.hidden) {
+                form.sync();
+                form.scrollIntoView({ block: "nearest" });
+              }
+            }
+            function go(id) {
+              closeShot();
+              closeGallery();
+              pick("p", id);
+            }
+            s.faces.forEach(function (f, i) {
+              var p = PEOPLE[f.id],
+                n = s.faces.length > 1 || !p ? String(i + 1) : "";
+              if (f.x != null && n) {
+                marks[i] = el("button", {
+                  class: "mark",
+                  text: n,
+                  style: "left:" + f.x * 100 + "%;top:" + Math.max(f.y * 100, 5) + "%",
+                  "aria-label": "אדם " + n + (p ? ": " + p.name_he : ""),
+                  on: function () {
+                    choose(i);
+                  },
+                });
+                frame.append(marks[i]);
+              }
+              rows[i] = el("li", {}, [
+                n ? el("i", { text: n }) : null,
+                p
+                  ? el("button", {
+                      class: "lk",
+                      text: p.name_he,
+                      on: function () {
+                        go(p.id);
+                      },
+                    })
+                  : el("button", {
+                      class: f.guess ? "q" : "",
+                      text: f.guess ? "השערה: " + f.guess : "לא ידוע. מזהים?",
+                      on: function () {
+                        choose(i);
+                        form.querySelector("input").focus();
+                      },
+                    }),
+              ]);
+            });
+            side.append(
+              el("button", { class: "g-close", type: "button", text: "סגירה", on: closeShot }),
+              el("h2", { text: s.title }),
+              el("div", { class: "alt", text: [s.no ? "תמונה " + s.no : "", s.date || "ללא תאריך"].filter(Boolean).join(" · ") }),
+            );
+            if (s.place)
+              side.append(
+                el("p", {}, [
+                  "מקום: ",
+                  TOWNS[s.town]
+                    ? el("button", {
+                        class: "lk",
+                        text: s.place,
+                        on: function () {
+                          closeShot();
+                          closeGallery();
+                          pick("t", s.town);
+                        },
+                      })
+                    : s.place,
+                ]),
+              );
+            if (s.note) side.append(el("p", { text: s.note }));
+            if (s.source) side.append(el("p", { class: "alt", text: "מקור: " + s.source }));
+            side.append(el("h3", { text: "מי בתמונה" }), el("ul", { class: "who" }, rows));
+            if (ask) {
+              // The answer goes out as a message the relative sends; the page itself stores nothing.
+              var inp = el("input", { id: "tellname", type: "text", autocomplete: "off", placeholder: "שם, או כל פרט שזכור לכם" }),
+                lab = el("label", { for: "tellname" }),
+                wa = el("a", { target: "_blank", rel: "noopener", text: "שליחה בוואטסאפ" }),
+                cp = el("button", {
+                  type: "button",
+                  text: "העתקת ההודעה",
+                  on: function () {
+                    navigator.clipboard.writeText(text()).then(
+                      function () {
+                        cp.textContent = "הועתק";
+                      },
+                      function () {
+                        cp.textContent = "ההעתקה לא הצליחה";
+                      },
+                    );
+                  },
+                });
+              var text = function () {
+                return "תמונה " + s.no + " (" + s.title + "), אדם " + (chosen + 1) + ": " + inp.value.trim();
+              };
+              form = el("div", { class: "tell" }, [lab, inp, el("div", {}, [wa, cp])]);
+              form.sync = function () {
+                lab.textContent = "מי זה מספר " + (chosen + 1) + "?";
+                cp.textContent = "העתקת ההודעה";
+                wa.href = "https://wa.me/?text=" + encodeURIComponent(text());
+              };
+              inp.addEventListener("input", form.sync);
+              // Above the list, so it stays in sight when a photo has many people.
+              side.querySelector("h3").before(form);
+              choose(s.faces.length === 1 ? 0 : -1);
+              if (s.faces.length > 1) form.before(el("p", { class: "alt", text: "לחצו על מספר בתמונה כדי לכתוב מי זה." }));
+            }
+          }
+          // ---- the gallery ----
+          var gTab = "all",
+            gPick = { person: "", branch: "", town: "" },
+            gBack = null;
+          function openGallery() {
+            gBack = document.activeElement;
+            $("gal").classList.add("open");
+            drawGallery();
+            $("g-close").focus();
+          }
+          function closeGallery() {
+            if (!$("gal").classList.contains("open")) return;
+            $("gal").classList.remove("open");
+            if (gBack && gBack.isConnected) gBack.focus();
+          }
+          function drawGallery() {
+            var all = shots(),
+              help = all.filter(unknown);
+            $("g-tabs").innerHTML = "";
+            [
+              ["all", "כל התמונות", all.length],
+              ["help", "עזרו לזהות", help.length],
+            ].forEach(function (t) {
+              $("g-tabs").append(
+                el("button", {
+                  text: t[1] + " (" + t[2] + ")",
+                  "aria-pressed": String(gTab === t[0]),
+                  on: function () {
+                    gTab = t[0];
+                    gPick = { person: "", branch: "", town: "" };
+                    drawGallery();
+                  },
+                }),
+              );
+            });
+            var base = gTab === "help" ? help : all;
+            function select(key, label, opts) {
+              if (!opts.length) return;
+              var s = el(
+                "select",
+                { "aria-label": label },
+                [["", label]].concat(opts).map(function (o) {
+                  return el("option", { value: o[0], text: o[1] });
+                }),
+              );
+              s.value = gPick[key];
+              s.addEventListener("change", function () {
+                gPick[key] = s.value;
+                drawGallery();
+              });
+              $("g-filters").append(s);
+            }
+            function uniq(f) {
+              return Array.from(new Set(base.flatMap(f).filter(Boolean)));
+            }
+            $("g-filters").innerHTML = "";
+            select("person", "כל האנשים", uniq(known).map(function (i) { return [i, PEOPLE[i].name_he]; }));
+            select("branch", "כל הענפים", uniq(function (s) { return s.branch; }).map(function (b) { return [b, BR[b].label]; }));
+            select("town", "כל המקומות", uniq(function (s) { return s.town; }).map(function (t) { return [t, t]; }));
+            var list = base.filter(function (s) {
+              return (
+                (!gPick.person || known(s).indexOf(gPick.person) >= 0) &&
+                (!gPick.branch || s.branch === gPick.branch) &&
+                (!gPick.town || s.town === gPick.town)
+              );
+            });
+            // by decade; photos with no known year come last
+            function dec(s) {
+              return s.year ? Math.floor(s.year / 10) * 10 : 9999;
+            }
+            list = list
+              .map(function (s, i) {
+                return [s, i];
+              })
+              .sort(function (a, b) {
+                return dec(a[0]) - dec(b[0]) || (a[0].year || 0) - (b[0].year || 0) || a[1] - b[1];
+              })
+              .map(function (a) {
+                return a[0];
+              });
+            var body = $("g-body"),
+              last = null,
+              row;
+            body.innerHTML = "";
+            body.scrollTop = 0;
+            if (gTab === "help") body.append(el("p", { class: "g-lead", text: "אנחנו לא יודעים מי האנשים בתמונות האלה. פתחו תמונה, לחצו על המספר של מי שאתם מזהים וכתבו מי זה." }));
+            if (!list.length) body.append(el("p", { class: "g-lead", text: "אין תמונות שמתאימות לסינון הזה." }));
+            list.forEach(function (s) {
+              if (dec(s) !== last) {
+                last = dec(s);
+                body.append(el("h3", { text: last === 9999 ? "ללא תאריך" : "שנות ה-" + (last % 100) }), (row = el("div", { class: "g-row" })));
+              }
+              var im = el("img", { alt: "" });
+              setThumb(im, s.pic);
+              row.append(
+                el("button", { class: "g-tile", on: function () { openShot(s, list); } }, [
+                  im,
+                  el("b", { text: s.title }),
+                  s.date ? el("small", { text: s.date }) : null,
+                  unknown(s) && gTab === "all" ? el("small", { class: "q", text: "עזרו לזהות" }) : null,
+                ]),
+              );
+            });
+          }
+          $("galbtn").hidden = !shotsReady();
+          function shotsReady() {
+            return DATA.people.some(function (p) {
+              return photosOf(p).length;
+            });
+          }
+          $("galbtn").addEventListener("click", openGallery);
+          $("g-close").addEventListener("click", closeGallery);
+          $("pv-prev").addEventListener("click", function () {
+            stepShot(-1);
+          });
+          $("pv-next").addEventListener("click", function () {
+            stepShot(1);
+          });
+          addEventListener("resize", sizeShot);
+          document.addEventListener(
+            "keydown",
+            function (e) {
+              var pv = $("pv").classList.contains("open");
+              if (!pv && !$("gal").classList.contains("open")) return;
+              if (e.key === "Escape") {
+                e.stopImmediatePropagation();
+                if (pv) closeShot();
+                else closeGallery();
+              } else if (pv && pvList.length > 1 && !/^(INPUT|SELECT)$/.test(e.target.tagName) && /^Arrow(Left|Right)$/.test(e.key))
+                stepShot(e.key === "ArrowLeft" ? 1 : -1);
+            },
+            true,
+          );
           var NODE_W = 98,
             NODE_H = 70,
             UNION_R = 3;
@@ -3082,25 +3883,8 @@
           }
           function personBody(p) {
             var b = el("div", { class: "body" });
-            photosOf(p).forEach(function (x, i) {
-              if (i === 0 && !PHOTO[p.id]) return;
-              var im = el("img", { alt: p.name_he + (x.caption ? " – " + x.caption : "") });
-              if (i === 0) im.src = PHOTO[p.id];
-              else setThumb(im, x);
-              b.append(
-                el(
-                  "button",
-                  {
-                    class: "ph",
-                    title: x.caption || "הגדלת התמונה",
-                    on: function () {
-                      openPhoto(p, x);
-                    },
-                  },
-                  [im],
-                ),
-              );
-            });
+            var pics = strip(p);
+            if (pics) b.append(pics);
             if ((p.name_alt || []).length) b.append(el("div", { class: "alt" }, [el("bdi", { text: p.name_alt.join(" · ") })]));
             if (!p.verified) b.append(el("div", { class: "q", text: "כיוון פתוח לבדיקה" }));
             if (p.bio) b.append(el("p", { text: bi(p.bio) }));
@@ -3330,6 +4114,7 @@
           function drawInfo() {
             var I = $("info");
             I.innerHTML = "";
+            unpeek();
             document.body.classList.toggle("has", !!sel || !!when);
             if (!sel && when) {
               var n = eventsOf(when).length;
