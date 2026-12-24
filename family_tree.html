@@ -301,6 +301,10 @@
         stroke: var(--ink);
         stroke-width: 2.5;
       }
+      .hot.sib {
+        stroke: #7b838f;
+        stroke-width: 1.75;
+      }
       .focus .edge:not(.hl),
       .focus .union {
         opacity: 0.35;
@@ -1116,21 +1120,57 @@
       .n b {
         font-weight: 400;
       }
-      /* a pile of cards: the children folded into one */
+      /* the small button under a couple that opens and folds its other children */
       .n.more {
-        box-shadow:
-          -4px 4px 0 -1px #fff,
-          -4px 4px 0 0 color-mix(in srgb, var(--c) 45%, #fff),
-          -8px 8px 0 -1px #fff,
-          -8px 8px 0 0 color-mix(in srgb, var(--c) 30%, #fff);
-      }
-      .n.more.open {
-        box-shadow: none;
+        flex-direction: row;
+        gap: 4px;
+        width: auto;
+        height: 24px;
+        padding: 0 9px 0 8px;
+        border: 1.5px solid color-mix(in srgb, var(--c) 75%, #fff);
+        border-radius: 12px;
         background: #fff;
-        border: 1.5px solid color-mix(in srgb, var(--c) 45%, #fff);
+        color: color-mix(in srgb, var(--c) 75%, #000);
+        transform: translate(-50%, -50%);
+        z-index: 2;
+      }
+      .n.more::after {
+        content: "";
+        position: absolute;
+        inset: -8px -12px -14px;
+      }
+      .n.more:hover,
+      .n.more.kin {
+        background: color-mix(in srgb, var(--c) 20%, #fff);
+      }
+      /* stays solid when dimmed, so the highlighted line does not run through the number */
+      .focus .n.more:not(.kin) {
+        opacity: 1;
+        border-color: color-mix(in srgb, var(--c) 32%, #fff);
+        color: color-mix(in srgb, var(--c) 45%, #fff);
+      }
+      .n.more:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
       }
       .n.more b {
+        width: auto;
+        font-size: 15px;
         font-weight: 600;
+        line-height: 1;
+      }
+      .n.more svg {
+        flex: none;
+        width: 11px;
+        height: 7px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .n.more.open svg {
+        transform: rotate(180deg);
       }
       #key {
         display: flex;
@@ -2055,8 +2095,9 @@
             var p = PEOPLE[id];
             return p && active[p.branch];
           }
-          // Big families: children with no spouse, child or other link of their own share one "+N ילדים" card, which
-          // opens and closes on click. STACKS: card id -> {kids, parents, open}; STACK_OF: person id -> card id.
+          // Big families: children with no spouse, child or other link of their own are folded behind a small "+N"
+          // button under their parents, which opens and closes on click.
+          // STACKS: button id -> {kids, parents, open}; STACK_OF: person id -> button id.
           var STACK_MIN = 3,
             STACKS = {},
             STACK_OF = {};
@@ -2111,6 +2152,40 @@
               return +((/\d{4}/.exec((p.birth && p.birth.date) || "") || [])[0] || 9999);
             }
           })();
+          // Brothers and sisters, worked out from the shared parents. "half" only when both parents of both people are
+          // known and one of them differs; with a parent missing it stays open ("part").
+          function siblingsOf(id) {
+            var mine = parentsOf(id),
+              seen = {},
+              out = { full: [], half: [], part: [] };
+            mine.forEach(function (m) {
+              REL.forEach(function (r) {
+                if (r.type !== "parent_child" || r.from !== m.from || r.to === id || seen[r.to]) return;
+                seen[r.to] = true;
+                var theirs = parentsOf(r.to),
+                  shared = theirs.filter(function (t) {
+                    return mine.some(function (x) {
+                      return x.from === t.from;
+                    });
+                  });
+                out[shared.length > 1 ? "full" : mine.length > 1 && theirs.length > 1 ? "half" : "part"].push({
+                  id: r.to,
+                  verified: mine.concat(theirs).every(function (x) {
+                    return x.verified;
+                  }),
+                });
+              });
+            });
+            Object.keys(out).forEach(function (k) {
+              out[k].sort(function (a, b) {
+                return born(a.id) - born(b.id);
+              });
+            });
+            return out;
+            function born(i) {
+              return +((/\d{4}/.exec((PEOPLE[i].birth && PEOPLE[i].birth.date) || "") || [])[0] || 9999);
+            }
+          }
           function norm(s) {
             return s
               .toLowerCase()
@@ -2213,17 +2288,26 @@
             // node orders known to work well for the current data (see runSeed); only a head start
             LAYOUT_FIRST = [
               [
-                62, 58231, 23703, 51753, 30529, 53727, 63548, 2117, 72583, 63488, 78569, 69865, 30488,
-                15798, 21177, 39578, 16760, 64102, 97591, 41653, 94803, 25579, 8588, 4404, 51336, 79452,
-                83719, 2834, 38540, 98162, 51423, 75258, 60646, 96879, 73102, 74035, 5871, 51532, 90117,
-                19013, 40278, 5299, 84487, 80248, 2977,
+                62, 58231, 23703, 51753, 30529, 53727, 63548, 2117, 72583, 63488, 78569, 69865,
+                30488, 15798, 21177, 39578, 16760, 64102, 97591, 41653, 94803, 25579, 8588, 4404,
+                51336, 79452, 83719, 2834, 38540, 98162, 51423, 75258, 60646, 96879, 73102, 74035,
+                5871, 51532, 90117, 19013, 40278, 5299, 84487, 80248, 2977, 56485, 69082, 48275,
+                82602, 32928, 26653, 37895, 47708, 85856, 4107, 99576, 76155, 97001, 55902, 48017,
+                86192, 23604, 79107, 95605, 92080, 88351, 3559, 20804, 9589, 27, 48689, 38338, 7486,
+                78943, 29845, 90059, 31847, 4972, 5406, 53388, 11898, 12033, 36371, 21730, 90114,
+                15956, 11083, 69387,
               ],
               [
-                3, 5343, 42686, 34305, 5594, 97886, 25547, 50694, 31498, 79443, 80696, 90909, 86823,
-                36906, 19946, 14869,
+                62, 58231, 23703, 51753, 30529, 53727, 63548, 2117, 72583, 63488, 78569, 69865,
+                30488, 15798, 21177, 39578, 16760, 64102, 97591, 41653, 94803, 25579, 8588, 4404,
+                51336, 79452, 83719, 2834, 38540, 98162, 51423, 75258, 60646, 96879, 73102, 74035,
+                5871, 51532, 90117, 19013, 40278, 5299, 84487, 80248, 2977, 16298, 90117, 79446,
+                75293, 48105, 37654, 93762, 93818, 89723, 76235, 83829, 63154, 63794, 78008, 23305,
+                58147, 30632, 10403, 88615, 65103, 50189, 485, 82819, 91282, 56165, 64553, 59332,
+                68529, 16983, 68042, 32612, 84840, 66212, 99309, 78988, 75994, 45860, 92914,
               ],
             ],
-            LAYOUT_MEMO = "familyTreeLayout.v4",
+            LAYOUT_MEMO = "familyTreeLayout.v5",
             layoutCache = {};
           function hashStr(str) {
             var h = 2166136261;
@@ -2301,7 +2385,8 @@
             function vis(id) {
               return inside[id];
             }
-            // An open stack is one wide unit in the place of its card, so opening it keeps everyone else's order.
+            // A folded stack takes almost no room; an open one is a wide unit in the same place, so opening it keeps
+            // everyone else's order.
             var key = ids.join("|"),
               cacheKey =
                 key +
@@ -2313,7 +2398,11 @@
             if (layoutCache[cacheKey]) return layoutCache[cacheKey];
 
             function drawn(id) {
-              return STACKS[id] && STACKS[id].open ? STACKS[id].kids.concat(id) : [id];
+              return STACKS[id] ? (STACKS[id].open ? STACKS[id].kids : []) : [id];
+            }
+            function unitWidth(u) {
+              var n = units[u].members.length;
+              return n ? n * NODE_W + (n - 1) * COUPLE_GAP : 1;
             }
             var unitOf = {},
               units = {},
@@ -2461,8 +2550,7 @@
                 return {};
               });
               order.forEach(function (u) {
-                var n = units[u].members.length;
-                g.setNode(u, { width: n * NODE_W + (n - 1) * COUPLE_GAP, height: NODE_H });
+                g.setNode(u, { width: unitWidth(u), height: NODE_H });
               });
               edgeList.forEach(function (e) {
                 g.setEdge(e[0], e[1], { weight: e[2] }, e[3]);
@@ -2532,11 +2620,10 @@
                     }, 0) /
                       kids.length -
                     ux[u].x,
-                  half = (m.length * NODE_W + (m.length - 1) * COUPLE_GAP) / 2;
+                  half = unitWidth(u) / 2;
                 unitIds.forEach(function (o) {
                   if (o === u || Math.abs(ux[o].y - ux[u].y) > 1) return;
-                  var n = units[o].members.length,
-                    gap = Math.abs(ux[o].x - ux[u].x) - half - (n * NODE_W + (n - 1) * COUPLE_GAP) / 2 - 9;
+                  var gap = Math.abs(ux[o].x - ux[u].x) - half - unitWidth(o) / 2 - 9;
                   if (ux[o].x > ux[u].x) dx = Math.min(dx, Math.max(0, gap));
                   else dx = Math.max(dx, -Math.max(0, gap));
                 });
@@ -2545,8 +2632,20 @@
                   pos[id].x += dx;
                 });
               });
+              // the buttons sit right under the line between the two parents
+              ids.forEach(function (id) {
+                if (!STACKS[id]) return;
+                var ps = parentsOf(id).filter(function (r) {
+                    return vis(r.from) && unitOf[r.from] === unitOf[parentsOf(id)[0].from];
+                  }),
+                  at = ps.reduce(function (s, r) {
+                    return s + pos[r.from].x / ps.length;
+                  }, 0);
+                pos[id] = { x: at, y: pos[ps[0].from].y + NODE_H / 2 + 13 };
+              });
               var score = 0;
               ids.forEach(function (child) {
+                if (STACKS[child]) return;
                 var ps = parentsOf(child).filter(function (r) {
                   return vis(r.from);
                 });
@@ -2604,7 +2703,7 @@
                   });
                   unitIds.forEach(function (u) {
                     var x = ux[u].x;
-                    if (s.units[u] || g.node(u).y !== s.y || x < s.lo || x > s.hi) return;
+                    if (!units[u].members.length || s.units[u] || g.node(u).y !== s.y || x < s.lo || x > s.hi) return;
                     if (relativeOf[u] === unitOf[s.from[0]]) return; // possible relatives belong next to the siblings
                     cost += PEOPLE[units[u].members[0]].branch === PEOPLE[s.from[0]].branch ? 150 : 600;
                   });
@@ -2768,6 +2867,19 @@
                 return r.type === "parent_child" && r.from === me;
               }, oth),
             );
+            var sib = siblingsOf(me);
+            function sibs(list) {
+              return joinN(
+                list.map(function (x) {
+                  var s = el("span", {}, [lk(x.id)]);
+                  if (!x.verified) s.append(el("span", { class: "q", text: " (לבדיקה)" }));
+                  return s;
+                }),
+              );
+            }
+            row("אחים ואחיות", sibs(sib.full));
+            row("אחים למחצה", sibs(sib.half));
+            row("אחים, ידוע הורה משותף אחד", sibs(sib.part));
             row(
               "קשרים",
               rels(function (r) {
@@ -3073,6 +3185,11 @@
               edgesSvg.appendChild(sp);
             });
 
+            function chevron() {
+              var v = svgEl("svg", { viewBox: "0 0 11 7", "aria-hidden": "true" });
+              v.append(svgEl("path", { d: "M1.5,1.5 L5.5,5.5 L9.5,1.5" }));
+              return v;
+            }
             Object.keys(P).forEach(function (id) {
               var p = PEOPLE[id],
                 st = STACKS[id];
@@ -3086,10 +3203,10 @@
                       role: "button",
                       tabindex: "0",
                       "aria-expanded": st.open,
-                      style:
-                        "--c:" + col(p.branch) + ";left:" + (P[id].x - NODE_W / 2) + "px;top:" + (P[id].y - NODE_H / 2) + "px",
+                      "aria-label": (st.open ? "קיפול " : "פתיחת ") + st.kids.length + " ילדים",
+                      style: "--c:" + col(p.branch) + ";left:" + P[id].x + "px;top:" + P[id].y + "px",
                     },
-                    [el("b", { text: st.open ? "קיפול" : p.name_he }), el("small", { text: st.open ? st.kids.length + " ילדים" : "לפתיחה" })],
+                    [el("b", { text: st.kids.length }), chevron()],
                   ),
                 );
                 return;
@@ -3119,7 +3236,14 @@
               n.remove();
             });
             var on = null;
-            if (sel && sel.k === "p") on = kinOf(sel.id);
+            var sibOf = {};
+            if (sel && sel.k === "p") {
+              on = kinOf(sel.id);
+              var sb = siblingsOf(sel.id);
+              sb.full.concat(sb.half, sb.part).forEach(function (x) {
+                if (!on[x.id]) on[x.id] = sibOf[x.id] = 1;
+              });
+            }
             else if (sel) {
               on = {};
               TOWNS[sel.id].people.forEach(function (i) {
@@ -3141,7 +3265,7 @@
                 var n = STACKS[k].kids.filter(function (i) {
                   return on[i];
                 }).length;
-                if (STACKS[k].open ? n === STACKS[k].kids.length : n) on[k] = 1;
+                if (n) on[k] = 1;
               });
             tree.classList.toggle("focus", !!on);
             stage.querySelectorAll(".n").forEach(function (n) {
@@ -3153,7 +3277,14 @@
               n.classList.toggle("hl", !!sel && (n.dataset.a === sel.id || n.dataset.b === sel.id));
             });
             if (sel && sel.k === "p") {
+              // brothers and sisters first, in a thinner line, so the direct line stays on top
+              Object.keys(sibOf).forEach(function (c) {
+                (kidPath[c] || []).forEach(function (k) {
+                  edgesSvg.append(svgEl("path", { d: k.d, class: "hot sib" }));
+                });
+              });
               Object.keys(on).forEach(function (c) {
+                if (sibOf[c]) return;
                 (kidPath[c] || []).forEach(function (k) {
                   if (
                     k.from.some(function (f) {
@@ -3339,7 +3470,7 @@
             if (STACKS[p.id]) {
               if (STACKS[p.id].open) return hideTip();
               tip.append(
-                el("b", { text: "ילדים נוספים" }),
+                el("b", { text: "עוד " + STACKS[p.id].kids.length + " ילדים, לחיצה פותחת" }),
                 el(
                   "ul",
                   {},
