@@ -2683,6 +2683,13 @@
                 return PEOPLE[i];
               });
           }
+          function branches(s) {
+            return known(s)
+              .map(function (i) {
+                return PEOPLE[i].branch;
+              })
+              .concat(s.branch || []);
+          }
           function unknown(s) {
             return s.faces.some(function (f) {
               return !PEOPLE[f.id];
@@ -2727,7 +2734,12 @@
               "div",
               { class: "strip" },
               l.map(function (s) {
-                var im = el("img", { alt: s.title });
+                var im = el("img", { alt: s.title }),
+                  f = s.faces.find(function (x) {
+                    return x.id === p.id;
+                  });
+                // In a group photo each person's small square is centred on them.
+                if (f.x != null) im.style.objectPosition = f.x * 100 + "% " + f.y * 100 + "%";
                 setThumb(im, s.pic);
                 var b = el(
                   "button",
@@ -2970,12 +2982,12 @@
             }
             $("g-filters").innerHTML = "";
             select("person", "כל האנשים", uniq(known).map(function (i) { return [i, PEOPLE[i].name_he]; }));
-            select("branch", "כל הענפים", uniq(function (s) { return s.branch; }).map(function (b) { return [b, BR[b].label]; }));
+            select("branch", "כל הענפים", uniq(branches).map(function (b) { return [b, BR[b].label]; }));
             select("town", "כל המקומות", uniq(function (s) { return s.town; }).map(function (t) { return [t, t]; }));
             var list = base.filter(function (s) {
               return (
                 (!gPick.person || known(s).indexOf(gPick.person) >= 0) &&
-                (!gPick.branch || s.branch === gPick.branch) &&
+                (!gPick.branch || branches(s).indexOf(gPick.branch) >= 0) &&
                 (!gPick.town || s.town === gPick.town)
               );
             });
