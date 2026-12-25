@@ -2044,6 +2044,12 @@
         align-items: center;
         justify-content: center;
       }
+      .crowd .mark {
+        width: 24px;
+        height: 24px;
+        margin: -25px 0 0 -12px;
+        font-size: 13px;
+      }
       .mark.on {
         background: #ffd54a;
         transform: scale(1.2);
@@ -2233,6 +2239,13 @@
           margin: -23px 0 0 -11px;
           font-size: 12px;
           border-width: 1.5px;
+        }
+        .crowd .mark {
+          width: 15px;
+          height: 15px;
+          margin: -14px 0 0 -7.5px;
+          font-size: 9px;
+          border-width: 1px;
         }
         #pv-side {
           width: auto;
@@ -2871,6 +2884,7 @@
               chosen = -1,
               form = null;
             frame.innerHTML = "";
+            frame.className = s.faces.length > 20 ? "crowd" : "";
             side.innerHTML = "";
             side.scrollTop = 0;
             $("pv-prev").hidden = $("pv-next").hidden = pvList.length < 2;
