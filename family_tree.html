@@ -2732,7 +2732,7 @@
                 var k = $("peek"),
                   im = el("img", { src: u, alt: "" });
                 k.innerHTML = "";
-                k.append(im, el("div", { text: [s.title, s.date].filter(Boolean).join(" · ") }));
+                k.append(im, el("div", { text: [s.title, s.place, s.date].filter(Boolean).join(" · ") }));
                 im.decode().then(function () {
                   if (peekFor !== btn || !btn.isConnected) return;
                   k.classList.add("show");
@@ -2956,6 +2956,7 @@
                     : s.place,
                 ]),
               );
+            else if (ask) side.append(el("p", { text: "מקום: לא ידוע" }));
             if (s.note) side.append(el("p", { text: s.note }));
             if (s.source) side.append(el("p", { class: "alt", text: "מקור: " + s.source }));
             side.append(el("h3", { text: "מי בתמונה" }), el("ul", { class: "who" }, rows));
@@ -3093,6 +3094,7 @@
                 el("button", { class: "g-tile", on: function () { openShot(s, list); } }, [
                   im,
                   el("b", { text: s.title }),
+                  s.place ? el("small", { text: s.place }) : null,
                   s.date ? el("small", { text: s.date }) : null,
                   unknown(s) && gTab === "all" ? el("small", { class: "q", text: "עזרו לזהות" }) : null,
                 ]),
