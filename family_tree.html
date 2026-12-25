@@ -1820,16 +1820,35 @@
       }
       /* photos: strip on a person's card, enlarged on hover; the full gallery; one photo with numbered people */
       .strip {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
         display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin: 2px 0 12px;
+        gap: 6px;
+        overflow: hidden;
+        padding: 8px 24px;
+        background: #fff;
+        border-top: 1px solid var(--hair);
       }
       .strip .ph {
         float: none;
+        flex: none;
         margin: 0;
-        width: 88px;
-        height: 88px;
+        width: 56px;
+        height: 56px;
+        border-radius: 6px;
+      }
+      .strip .ph[hidden] {
+        display: none;
+      }
+      .strip .more {
+        background: var(--fill);
+        text-align: center;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .strip .more:hover {
+        background: var(--hair);
       }
       #peek {
         position: fixed;
@@ -2140,9 +2159,12 @@
           text-decoration: underline;
           text-underline-offset: 4px;
         }
+        .strip {
+          padding: 6px 16px;
+        }
         .strip .ph {
-          width: 76px;
-          height: 76px;
+          width: 48px;
+          height: 48px;
         }
         .g-head {
           padding: 8px 16px 0;
@@ -2725,40 +2747,83 @@
             peekFor = null;
             $("peek").classList.remove("show");
           }
-          function strip(p) {
-            var l = shots().filter(function (s) {
-              return known(s).indexOf(p.id) >= 0;
-            });
-            if (!l.length) return null;
-            return el(
-              "div",
-              { class: "strip" },
-              l.map(function (s) {
-                var im = el("img", { alt: s.title }),
-                  f = s.faces.find(function (x) {
-                    return x.id === p.id;
-                  });
-                // In a group photo each person's small square is centred on them.
-                if (f.x != null) im.style.objectPosition = f.x * 100 + "% " + f.y * 100 + "%";
-                setThumb(im, s.pic);
-                var b = el(
-                  "button",
-                  {
-                    class: "ph",
-                    "aria-label": "הגדלת התמונה: " + s.title,
-                    on: function () {
-                      openShot(s, l);
-                    },
-                  },
-                  [im],
-                );
-                b.addEventListener("mouseenter", function () {
-                  peek(b, s);
-                });
-                b.addEventListener("mouseleave", unpeek);
-                return b;
-              }),
+          function shotsOf(p) {
+            return shots()
+              .filter(function (s) {
+                return known(s).indexOf(p.id) >= 0;
+              })
+              .sort(byYear);
+          }
+          function byYear(a, b) {
+            return (a.year || 9999) - (b.year || 9999);
+          }
+          function photoBtn(p, s, list) {
+            var im = el("img", { alt: s.title }),
+              f = s.faces.find(function (x) {
+                return x.id === p.id;
+              });
+            // In a group photo each person's small square is centred on them.
+            if (f.x != null) im.style.objectPosition = f.x * 100 + "% " + f.y * 100 + "%";
+            setThumb(im, s.pic);
+            var b = el(
+              "button",
+              {
+                class: "ph",
+                "aria-label": "הגדלת התמונה: " + s.title,
+                on: function () {
+                  openShot(s, list);
+                },
+              },
+              [im],
             );
+            b.addEventListener("mouseenter", function () {
+              peek(b, s);
+            });
+            b.addEventListener("mouseleave", unpeek);
+            return b;
+          }
+          // The profile photo is the person's first portrait. It stays at the top of the card; all the others go in one
+          // row at the bottom, and what does not fit is behind "+N", which opens the gallery on this person.
+          function profileOf(p) {
+            return shots().find(function (s) {
+              return s.pic === photosOf(p)[0];
+            });
+          }
+          function strip(p) {
+            var list = shotsOf(p),
+              top = profileOf(p),
+              rest = list.filter(function (s) {
+                return s !== top;
+              });
+            if (!rest.length) return null;
+            var more = el("button", {
+                class: "ph more",
+                dir: "ltr",
+                on: function () {
+                  gTab = "all";
+                  gPick = { person: p.id, branch: "", town: "" };
+                  openGallery();
+                },
+              }),
+              btns = rest.map(function (s) {
+                return photoBtn(p, s, list);
+              }),
+              row = el("div", { class: "strip" }, btns.concat(more));
+            new ResizeObserver(function () {
+              if (!row.clientWidth) return;
+              var c = getComputedStyle(row),
+                size = matchMedia("(max-width: 760px)").matches ? 48 : 56,
+                w = row.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight),
+                fit = Math.max(1, Math.floor((w + 6) / (size + 6))),
+                n = btns.length <= fit ? btns.length : fit - 1;
+              btns.forEach(function (b, i) {
+                b.hidden = i >= n;
+              });
+              more.hidden = n === btns.length;
+              more.textContent = "+" + (btns.length - n);
+              more.setAttribute("aria-label", "כל התמונות של " + p.name_he + " (" + list.length + ")");
+            }).observe(row);
+            return row;
           }
           // ---- one photo, large, with numbered people ----
           var pvList = [],
@@ -2930,6 +2995,7 @@
             gPick = { person: "", branch: "", town: "" },
             gBack = null;
           function openGallery() {
+            unpeek();
             gBack = document.activeElement;
             $("gal").classList.add("open");
             drawGallery();
@@ -3035,7 +3101,10 @@
               return photosOf(p).length;
             });
           }
-          $("galbtn").addEventListener("click", openGallery);
+          $("galbtn").addEventListener("click", function () {
+            gPick = { person: "", branch: "", town: "" };
+            openGallery();
+          });
           $("g-close").addEventListener("click", closeGallery);
           $("pv-prev").addEventListener("click", function () {
             stepShot(-1);
@@ -3895,8 +3964,8 @@
           }
           function personBody(p) {
             var b = el("div", { class: "body" });
-            var pics = strip(p);
-            if (pics) b.append(pics);
+            var top = profileOf(p);
+            if (top) b.append(photoBtn(p, top, shotsOf(p)));
             if ((p.name_alt || []).length) b.append(el("div", { class: "alt" }, [el("bdi", { text: p.name_alt.join(" · ") })]));
             if (!p.verified) b.append(el("div", { class: "q", text: "כיוון פתוח לבדיקה" }));
             if (p.bio) b.append(el("p", { text: bi(p.bio) }));
@@ -4156,6 +4225,7 @@
                 el("button", { text: "סגירה", on: clear }),
               ]),
               p ? personBody(p) : townBody(t),
+              (p && strip(p)) || "",
             );
             I.scrollTop = 0;
           }
