@@ -4,7 +4,8 @@
 //   node tools/crypt.mjs build   family_data.json "<Drive research folder>"
 //       Encrypts every document listed in people[].documents[].file (images and PDFs) into docs/<hash>.bin,
 //       adds enc/mime to each document entry, then writes family_data.enc.json. Removes docs no longer used.
-//       Also encrypts people[].photos[] (portraits: full view + small thumbnail for the tree cards).
+//       Also encrypts people[].photos[] (portraits: full view + small thumbnail for the tree cards)
+//       and photos[] (shared gallery photos, linked to several people).
 //       Reuses the salt of the existing family_data.enc.json when the password matches, so unchanged
 //       documents are not rewritten (no git churn).
 //   node tools/crypt.mjs encrypt family_data.json family_data.enc.json   (data only, fresh salt)
@@ -123,7 +124,9 @@ if (mode === "encrypt") {
   // Portrait photos: people[].photos[] = { file, caption?, crop?: [x,y,w,h], face?: [cx,cy,size] } (fractions of the
   // original image). Each photo is stored twice: a full view (cropped, at most 1600px) and a small square thumbnail
   // (around `face`, or the top-centre of the photo) for the tree cards. Both are re-encoded with ImageMagick.
-  for (const p of data.people) for (const ph of p.photos || []) {
+  // Shared gallery photos: photos[] = { file, title, crop?, faces: [{ x, y, id | guess }], ... }. Their thumbnail is the whole picture.
+  const shared = new Set(data.photos || []);
+  for (const ph of [...data.people.flatMap((p) => p.photos || []), ...shared]) {
     delete ph.enc; delete ph.thumb; delete ph.mime;
     if (!ph.file) continue;
     const src = join(a2, ph.file);
@@ -138,7 +141,9 @@ if (mode === "encrypt") {
     const side = Math.min(W, H, (ph.face ? ph.face[2] : 1) * W);
     const fx = ph.face ? ph.face[0] * W : W / 2, fy = ph.face ? ph.face[1] * H : side / 2;
     const tx = Math.max(0, Math.min(W - side, fx - side / 2)), ty = Math.max(0, Math.min(H - side, fy - side / 2));
-    const thumb = ["-auto-orient", "-crop", box(tx, ty, side, side), "+repage", "-resize", "240x240", "-quality", "82"];
+    const thumb = shared.has(ph)
+      ? [...full.slice(0, 4), "-resize", "520x420>", "-quality", "80"]
+      : ["-auto-orient", "-crop", box(tx, ty, side, side), "+repage", "-resize", "240x240", "-quality", "82"];
     const hash = (args) => createHash("sha256").update(buf).update(JSON.stringify(args)).digest("hex").slice(0, 20);
     const store = async (args) => {
       const name = hash(args) + ".bin", out = join(DOCS_DIR, name);
