@@ -2152,12 +2152,16 @@
         color: #fff;
       }
       @media (max-width: 760px) {
+        #find {
+          flex: 1 0 calc(100% - 104px);
+          width: auto;
+        }
         #galbtn {
-          order: 1;
+          order: -1;
+          flex: none;
+          width: 88px;
           padding: 0;
-          border: 0;
-          text-decoration: underline;
-          text-underline-offset: 4px;
+          text-align: center;
         }
         .strip {
           padding: 6px 16px;
