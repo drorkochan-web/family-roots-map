@@ -589,6 +589,8 @@
       #era[hidden],
       #when[hidden],
       #byyear[hidden],
+      #front[hidden],
+      #fnote[hidden],
       #flags[hidden] {
         display: none;
       }
@@ -695,6 +697,53 @@
         height: 14px;
         border-radius: 3px;
         background: color-mix(in srgb, var(--c) 65%, #fff);
+      }
+      /* front lines: the note above the year slider, and the date on each line */
+      #fnote {
+        position: absolute;
+        z-index: 999;
+        right: 10px;
+        bottom: 88px;
+        max-width: min(300px, calc(100% - 200px));
+        padding: 4px 9px;
+        font-size: 12px;
+        line-height: 1.35;
+        color: #4c2a00;
+        background: #fff;
+        border: 1px solid var(--hair);
+        border-radius: 8px;
+      }
+      #fnote a {
+        color: inherit;
+      }
+      .slim #fnote {
+        right: 6px;
+        bottom: 66px;
+        max-width: calc(100% - 200px);
+      }
+      @media (max-width: 640px) {
+        .slim #fnote {
+          max-width: calc(100% - 112px);
+          padding: 2px 7px;
+          font-size: 11px;
+        }
+      }
+      .fdate {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        width: max-content;
+        padding: 0 7px;
+        direction: rtl;
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 20px;
+        color: #4c2a00;
+        background: #fff;
+        border: 1.5px solid #7a4200;
+        border-radius: 5px;
+      }
+      .fdate.early {
+        border-style: dashed;
       }
       /* a state's name and flag, written on its territory */
       .state {
@@ -2320,7 +2369,7 @@
       <div id="mbar">
         <div id="views" role="group" aria-label="תצוגת המפה"></div>
         <div id="only" role="group" aria-label="סינון לפי ענף"></div>
-        <div id="past"><button id="hist" aria-pressed="false">גבולות היסטוריים</button><button id="byyear" aria-pressed="false" hidden>לפי שנה</button></div>
+        <div id="past"><button id="hist" aria-pressed="false">גבולות היסטוריים</button><button id="byyear" aria-pressed="false" hidden>לפי שנה</button><button id="front" aria-pressed="false" hidden>קווי חזית</button></div>
       </div>
       <div id="flags" aria-label="מקרא דגלים" hidden></div>
       <div id="era" hidden>
@@ -2336,6 +2385,7 @@
         </div>
         <div id="wline"><svg id="wbars" aria-hidden="true"></svg><input type="range" id="wrange" step="1" aria-label="שנה" /></div>
       </div>
+      <div id="fnote" hidden></div>
       <div class="tools">
         <button class="w" id="mfit">כל המפה</button><button class="z" id="mzi" aria-label="הגדלת המפה">+</button
         ><button class="z" id="mzo" aria-label="הקטנת המפה">−</button>
@@ -4222,7 +4272,7 @@
               I.append(
                 el("div", { class: "ih" }, [
                   el("h2", { text: String(when) }),
-                  el("span", { text: n === 1 ? "אירוע אחד" : n + " אירועים" }),
+                  el("span", { text: n === 1 ? "אירוע אחד" : n ? n + " אירועים" : "אין אירוע מתוארך" }),
                   el("button", {
                     text: "סגירה",
                     on: function () {
@@ -5183,7 +5233,9 @@
             );
           }
           // ---- by year: one year at a time, for everyone or for the person that is open ----
-          var playing = null;
+          var playing = null,
+            FRONTS = null, // lib/fronts.json: years, sources
+            frontOn = false;
           $("byyear").hidden = !EVENTS.length;
           function yearList() {
             var n = {};
@@ -5197,6 +5249,11 @@
             ).forEach(function (e) {
               if (e.y) n[e.y] = (n[e.y] || 0) + 1;
             });
+            // while the front lines are on, the war years can be reached even if nothing is known from them
+            if (frontOn)
+              Object.keys(FRONTS.years).forEach(function (y) {
+                n[y] = n[y] || 0;
+              });
             return n;
           }
           function stopPlay() {
@@ -5217,7 +5274,7 @@
                 var a = l[0],
                   z = Math.max(l[l.length - 1], a + 1),
                   B = $("wbars"),
-                  top = Math.max.apply(null, Object.values(n));
+                  top = Math.max.apply(null, Object.values(n).concat(1));
                 $("wrange").min = a;
                 $("wrange").max = z;
                 $("wrange").value = when;
@@ -5247,6 +5304,8 @@
             $("byyear").setAttribute("aria-pressed", !!when);
             $("era").hidden = !era || !!when;
             if (when && era && HIST && eraFor(when) !== era) setEra(eraFor(when));
+            if (!when) frontOn = false;
+            $("front").setAttribute("aria-pressed", frontOn);
           }
           function setWhen(y) {
             var was = when;
@@ -5258,7 +5317,7 @@
             syncWhen();
             drawInfo();
             mark();
-            if (!was !== !when) focusMap();
+            if (!was !== !when || (frontOn && !sel)) focusMap();
             else {
               var v = map.getBounds().pad(-0.06);
               if (
@@ -5299,6 +5358,155 @@
               step(1);
             }, 2200);
             $("wplay").textContent = "עצירה";
+          };
+          // ---- front lines of the two world wars: lib/fronts.json, shown for the year on the slider ----
+          map.createPane("front").style.zIndex = 580;
+          map.getPane("front").style.pointerEvents = "none";
+          var frontSvg = L.svg({ pane: "front", padding: 1 }),
+            frontLayer = L.layerGroup().addTo(map);
+          $("front").hidden = !EVENTS.length;
+          // A soft curve through the traced points
+          function curve(p) {
+            var out = [];
+            for (var i = 0; i < p.length - 1; i++) {
+              var a = p[i - 1] || p[i],
+                b = p[i],
+                c = p[i + 1],
+                d = p[i + 2] || c;
+              for (var t = 0; t < 1; t += 0.2)
+                out.push(
+                  [0, 1].map(function (k) {
+                    return (
+                      0.5 *
+                      (2 * b[k] +
+                        (c[k] - a[k]) * t +
+                        (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t +
+                        (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)
+                    );
+                  }),
+                );
+            }
+            out.push(p[p.length - 1]);
+            return out;
+          }
+          // boxes: the parts of the map that are already taken by pins, names and buttons
+          function drawFronts(boxes) {
+            frontLayer.clearLayers();
+            var sets = (frontOn && when && FRONTS.years[when]) || [];
+            $("fnote").hidden = !sets.length;
+            if (!sets.length) return;
+            var N = $("fnote"),
+              used = {};
+            N.innerHTML = "";
+            N.append("הקווים משוערים. מקור: ");
+            var by = null;
+            sets.forEach(function (s) {
+              s.src.forEach(function (k) {
+                if (used[k]) return;
+                used[k] = 1;
+                var x = FRONTS.sources[k];
+                N.append(by ? ", " : "", x.by && x.by !== by ? x.by + " " : "");
+                by = x.by || x.name;
+                N.append(el("a", { href: x.url, target: "_blank", rel: "noopener", text: x.name }));
+              });
+            });
+            if (era) N.append(el("div", { text: "הגבולות בצבע הם " + (when < 1945 ? "מערב המלחמה" : "מאחרי המלחמה") + "." }));
+            boxes.push([N.offsetLeft, N.offsetTop, N.offsetLeft + N.offsetWidth, N.offsetTop + N.offsetHeight]);
+            var size = map.getSize(),
+              thin = map.getZoom() < 4 ? 0.65 : 1; // on a small map the lines leave room for the places
+            function add(points, more) {
+              frontLayer.addLayer(
+                L.polyline(points, Object.assign({ renderer: frontSvg, pane: "front", interactive: false, fill: false, smoothFactor: 0.5 }, more)),
+              );
+            }
+            sets.forEach(function (s) {
+              var labelled = false;
+              s.lines.forEach(function (line) {
+                var pts = curve(line.p);
+                add(pts, { color: "#fff", weight: (s.late ? 6.5 : 5) * thin, opacity: 0.9 });
+                add(pts, { color: "#7a4200", weight: (s.late ? 3.4 : 2.4) * thin, dashArray: s.late ? null : "7 6" });
+                // teeth on the side the front moved to
+                if (line.side) {
+                  var gone = 14,
+                    q = pts.map(function (c) {
+                      return map.latLngToLayerPoint(c);
+                    });
+                  for (var i = 1; i < q.length; i++) {
+                    var dx = q[i].x - q[i - 1].x,
+                      dy = q[i].y - q[i - 1].y,
+                      n = Math.hypot(dx, dy);
+                    gone += n;
+                    if (!n || gone < 34) continue;
+                    gone = 0;
+                    dx /= n;
+                    dy /= n;
+                    frontLayer.addLayer(
+                      L.polygon(
+                        [
+                          [q[i].x - dx * 5.5 * thin, q[i].y - dy * 5.5 * thin],
+                          [q[i].x + dy * line.side * 9 * thin, q[i].y - dx * line.side * 9 * thin],
+                          [q[i].x + dx * 5.5 * thin, q[i].y + dy * 5.5 * thin],
+                        ].map(function (c) {
+                          return map.layerPointToLatLng(c);
+                        }),
+                        { renderer: frontSvg, pane: "front", interactive: false, stroke: false, fillColor: "#7a4200", fillOpacity: 1, smoothFactor: 0 },
+                      ),
+                    );
+                  }
+                }
+                // the date goes on the first free spot along the line; the later one starts looking lower down
+                if (labelled && !line.label) return;
+                var text = line.label || s.label,
+                  w = text.length * 3.6 + 10,
+                  from = s.late ? Math.round(pts.length / 4) : 0,
+                  at = pts.slice(from).concat(pts.slice(0, from)).find(function (c) {
+                    var k = map.latLngToContainerPoint(c),
+                      b = [k.x - w, k.y - 12, k.x + w, k.y + 12];
+                    return (
+                      b[0] > 6 &&
+                      b[2] < size.x - 6 &&
+                      b[1] > 6 &&
+                      b[3] < size.y - 6 &&
+                      !boxes.some(function (o) {
+                        return b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3];
+                      }) &&
+                      boxes.push(b)
+                    );
+                  });
+                if (!at) return;
+                if (!line.label) labelled = true;
+                frontLayer.addLayer(
+                  L.marker(at, {
+                    interactive: false,
+                    keyboard: false,
+                    zIndexOffset: 4000,
+                    icon: L.divIcon({ className: "", iconSize: [0, 0], html: el("div", { class: "fdate" + (s.late ? "" : " early"), text: text }) }),
+                  }),
+                );
+              });
+            });
+          }
+          $("front").onclick = function () {
+            if (frontOn) {
+              frontOn = false;
+              return setWhen(when);
+            }
+            (FRONTS ? Promise.resolve(FRONTS) : getJSON("lib/fronts.json"))
+              .then(function (j) {
+                FRONTS = j;
+                frontOn = true;
+                // from any other year, start at the nearest war year
+                setWhen(
+                  Object.keys(j.years)
+                    .map(Number)
+                    .reduce(function (a, b) {
+                      return Math.abs(b - (when || 1914)) < Math.abs(a - (when || 1914)) ? b : a;
+                    }),
+                );
+              })
+              .catch(function () {
+                $("front").textContent = "קווי החזית לא נטענו";
+              });
           };
           // ---- arrows between places ----
           map.createPane("route").style.zIndex = 590;
@@ -5511,7 +5719,7 @@
             // Labels also keep clear of the map's own buttons.
             var frame = $("map").getBoundingClientRect();
             drawFlags(T);
-            [$("views"), $("only"), $("past"), $("flags"), $("era"), $("when")].forEach(function (n) {
+            [$("views"), $("only"), $("past"), $("flags"), $("era"), $("when"), document.querySelector("#mapbox .tools")].forEach(function (n) {
               if (n.hidden) return;
               var r = n.getBoundingClientRect();
               boxes.push([r.left - frame.left, r.top - frame.top, r.right - frame.left, r.bottom - frame.top]);
@@ -5633,6 +5841,7 @@
               }
               return c && c.at;
             });
+            drawFronts(boxes);
             nameStates(boxes);
             CN.forEach(function (c) {
               var q = map.latLngToContainerPoint([c[1], c[2]]),
@@ -5644,6 +5853,10 @@
               c.m.getElement().classList.toggle("x", x);
               if (!x) boxes.push(b);
             });
+          }
+          // Europe as far east as Moscow; the lines of 1942 go on beyond it
+          function inWar(p) {
+            return p[0] > 40 && p[0] < 60 && p[1] > -5 && p[1] < 36;
           }
           function focusMap(still) {
             map.invalidateSize({ animate: false });
@@ -5669,13 +5882,29 @@
                 return REGION.contains(p);
               });
             if (eraLayer && !sel && near.length) l = near;
+            // with the front lines on, the frame takes in the year's lines and the places around them, not far-off ones
+            if (frontOn && when && !sel)
+              l = FRONTS.years[when]
+                ? l.filter(inWar).concat(
+                    FRONTS.years[when]
+                      .flatMap(function (s) {
+                        return s.lines.flatMap(function (x) {
+                          return x.p;
+                        });
+                      })
+                      .filter(inWar),
+                  )
+                : l;
             if (sel && !on.length) return drawPins();
             var small = map.getSize().y < 230,
               narrow = map.getSize().x < 640,
               top = $("mbar").offsetHeight + (small ? 16 : 34);
+            var war = frontOn && !sel,
+              short = map.getSize().y < 400;
+            if (war && short) top -= 24;
             map.fitBounds(L.latLngBounds(l), {
               paddingTopLeft: [28, top + (eraLayer && narrow ? 34 : 0)],
-              paddingBottomRight: [eraLayer && !narrow ? 210 : 40, eraLayer || when ? 78 : small ? 14 : 70],
+              paddingBottomRight: [eraLayer && !narrow ? 210 : 40, war ? (short ? 84 : 128) : eraLayer || when ? 78 : small ? 14 : 70],
               maxZoom: sel ? 6.5 : when ? 6 : eraLayer ? 5.5 : 7,
               animate: false,
             });
