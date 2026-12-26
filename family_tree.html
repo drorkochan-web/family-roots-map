@@ -2104,6 +2104,9 @@
         transform: scale(1.2);
         z-index: 2;
       }
+      .mark.done:not(.on, .see) {
+        display: none;
+      }
       .pv-nav {
         position: absolute;
         top: 50%;
@@ -2165,6 +2168,100 @@
         font-weight: 700;
         min-width: 24px;
         text-align: center;
+      }
+      .who li > span {
+        flex: 1;
+      }
+      .who li > button.at,
+      .who li > button.chg {
+        flex: none;
+      }
+      .who .at {
+        font-weight: 700;
+        min-width: 24px;
+        text-align: center;
+        color: var(--soft);
+      }
+      .who .chg {
+        padding: 0 8px;
+        color: var(--soft);
+        text-decoration: underline;
+      }
+      .opts {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+      }
+      .tell .opts button {
+        width: 100%;
+        margin-bottom: 6px;
+        padding: 5px 12px;
+        border-color: #a4abb5;
+        background: #fff;
+        text-align: start;
+        flex-wrap: wrap;
+        gap: 0 8px;
+      }
+      .opts small {
+        color: var(--soft);
+        font-size: 14px;
+      }
+      .tell .ck {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        margin: 0;
+        font-weight: 400;
+      }
+      .tell .ck input {
+        width: 20px;
+        height: 20px;
+      }
+      .tell p:empty {
+        display: none;
+      }
+      .tell.busy {
+        opacity: 0.6;
+        pointer-events: none;
+      }
+      .tell [hidden] {
+        display: none;
+      }
+      .setup {
+        max-width: 560px;
+      }
+      #g-body .setup h3 {
+        margin: 0;
+      }
+      .setup ol {
+        margin: 0 0 12px;
+        padding-inline-start: 22px;
+      }
+      .setup li {
+        margin: 8px 0;
+      }
+      .setup bdi {
+        white-space: nowrap;
+      }
+      .saved {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 14px;
+        padding: 8px 14px;
+        background: #e7f5ee;
+        border-radius: 8px;
+      }
+      .saved button {
+        flex: none;
+        min-height: 44px;
+        padding: 0 8px;
+        text-decoration: underline;
+      }
+      .g-own {
+        max-width: 620px;
       }
       .tell {
         margin-top: 14px;
@@ -2546,8 +2643,115 @@
             return null;
           }),
         ]); // starts while the password is typed
+        // ---------- Who is in the photos: identifications saved from the page itself ----------
+        // IDS_URL is a small encrypted file { faces: { "<photo no>": { "<face number>": entry } } }, kept apart from the
+        // family data so that a data update never overwrites it. entry = { id } | { name } (not in the tree) |
+        // { guess } | { skip: true } (nobody needs to be identified). An entry replaces what faces[] says.
+        // Saving goes through the GitHub API with an access code kept only in the owner's own browser.
+        var IDS_URL = "photo_ids.enc.json",
+          IDS_API = "https://api.github.com/repos/drorkochan-web/family-roots-map/contents/" + IDS_URL,
+          CODE_STORE = "familyTreeEditCode.v1";
+        function editCode(v) {
+          try {
+            if (v) localStorage.setItem(CODE_STORE, v);
+            else if (v === null) localStorage.removeItem(CODE_STORE);
+            return localStorage.getItem(CODE_STORE);
+          } catch (e) {
+            return null;
+          }
+        }
+        function idsApi(opts) {
+          opts = opts || {};
+          var c = new AbortController(),
+            t = setTimeout(function () {
+              c.abort();
+            }, 15000);
+          return fetch(IDS_API, {
+            method: opts.method || "GET",
+            body: opts.body,
+            cache: "no-store",
+            signal: c.signal,
+            headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + (opts.code || editCode()) },
+          })
+            .then(function (r) {
+              if (r.ok) return r.json();
+              var e = new Error("HTTP " + r.status);
+              e.status = r.status;
+              throw e;
+            })
+            .finally(function () {
+              clearTimeout(t);
+            });
+        }
+        function readIds() {
+          // On the owner's device straight from GitHub: the published copy is about a minute behind a save.
+          var fresh = editCode()
+            ? idsApi().then(function (f) {
+                return JSON.parse(atob(f.content.replace(/\s/g, "")));
+              })
+            : Promise.reject();
+          return fresh
+            .catch(function () {
+              return fetch(IDS_URL, { cache: "no-cache" }).then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.json();
+              });
+            })
+            .then(function (env) {
+              return decryptWith(KEY, env);
+            });
+        }
+        // Reads the current file, changes one face, writes it back. If another save came in between, tries once more.
+        function saveId(no, face, entry, again) {
+          return idsApi().then(function (f) {
+            return decryptWith(KEY, JSON.parse(atob(f.content.replace(/\s/g, ""))))
+              .then(function (ids) {
+                var ph = (ids.faces[no] = ids.faces[no] || {});
+                if (entry) ph[face] = entry;
+                else delete ph[face];
+                if (!Object.keys(ph).length) delete ids.faces[no];
+                var iv = crypto.getRandomValues(new Uint8Array(12));
+                return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, KEY, new TextEncoder().encode(JSON.stringify(ids))).then(function (ct) {
+                  return JSON.stringify({ v: 1, iv: b64(iv), ct: b64(new Uint8Array(ct)) }) + "\n";
+                });
+              })
+              .then(function (text) {
+                return idsApi({
+                  method: "PUT",
+                  body: JSON.stringify({ message: "Update photo identifications (encrypted data only)", content: btoa(text), sha: f.sha, branch: "main" }),
+                });
+              })
+              .catch(function (e) {
+                if (e.status === 409 && !again) return saveId(no, face, entry, true);
+                throw e;
+              });
+          });
+        }
+        function setFace(f, entry) {
+          if (!f.base) f.base = { id: f.id, name: f.name, guess: f.guess, skip: f.skip };
+          var v = entry || f.base;
+          f.entry = entry || null;
+          ["id", "name", "guess", "skip"].forEach(function (k) {
+            if (v[k]) f[k] = v[k];
+            else delete f[k];
+          });
+        }
         function init(data) {
-          return EXTRA.then(function (x) {
+          var ids =
+            KEY && data.photos
+              ? readIds()
+                  .then(function (x) {
+                    data.photos.forEach(function (s) {
+                      var ph = x.faces[s.no] || {};
+                      s.faces.forEach(function (f, i) {
+                        if (ph[i + 1]) setFace(f, ph[i + 1]);
+                      });
+                    });
+                  })
+                  .catch(function () {})
+              : null;
+          return Promise.all([EXTRA, ids]).then(function (r) {
+            var x = r[0];
             if (data.meta.title) document.title = data.meta.title;
             $("msg").style.display = "none";
             startPage(data, x[0], x[1]);
@@ -2574,7 +2778,7 @@
                 base,
                 { name: "AES-GCM", length: 256 },
                 true,
-                ["decrypt"],
+                ["encrypt", "decrypt"],
               );
             });
         }
@@ -2590,7 +2794,7 @@
           } catch (e) {}
           if (!raw) return Promise.resolve(null);
           var k = JSON.parse(raw);
-          return crypto.subtle.importKey("raw", unb64(k.key), "AES-GCM", false, ["decrypt"]).then(function (key) {
+          return crypto.subtle.importKey("raw", unb64(k.key), "AES-GCM", false, ["encrypt", "decrypt"]).then(function (key) {
             return { key: key, salt: k.salt };
           });
         }
@@ -2748,7 +2952,8 @@
               .catch(function () {});
           }
           // One collection for all photos: portraits (people[].photos) and shared photos (DATA.photos). In a shared photo,
-          // faces[] = { x, y (top of the head, fraction of the picture), id (certain only) or guess (text, never linked) }.
+          // faces[] = { x, y (top of the head, fraction of the picture), id (certain only), name (certain, but not in the
+          // tree), guess (text, never linked) or skip (no need to identify) }.
           function shots() {
             if (shots.all) return shots.all;
             var a = [];
@@ -2780,9 +2985,10 @@
               .concat(s.branch || []);
           }
           function unknown(s) {
-            return s.faces.some(function (f) {
-              return !PEOPLE[f.id];
-            });
+            return s.faces.some(unnamed);
+          }
+          function unnamed(f) {
+            return !PEOPLE[f.id] && !f.name && !f.skip;
           }
           // ---- enlarging on hover (mouse and keyboard only; on a phone a tap opens the photo) ----
           var peekFor = null;
@@ -2895,7 +3101,8 @@
           // ---- one photo, large, with numbered people ----
           var pvList = [],
             pvAt = 0,
-            pvBack = null;
+            pvBack = null,
+            pvSaved = false; // something was identified while the photo was open
           function openShot(s, list) {
             unpeek();
             if (!$("pv").classList.contains("open")) pvBack = document.activeElement;
@@ -2908,6 +3115,13 @@
           function closeShot() {
             $("pv").classList.remove("open");
             $("pv-frame").innerHTML = "";
+            if (pvSaved && $("gal").classList.contains("open")) {
+              var top = $("g-body").scrollTop;
+              drawGallery();
+              $("g-body").scrollTop = top;
+              $("g-close").focus();
+            }
+            pvSaved = false;
             if (pvBack && pvBack.isConnected) pvBack.focus();
           }
           function stepShot(d) {
@@ -2924,8 +3138,9 @@
             im.style.width = im.naturalWidth * k + "px";
             im.style.height = im.naturalHeight * k + "px";
           }
-          function drawShot() {
+          function drawShot(done) {
             var s = pvList[pvAt],
+              owner = !!editCode() && !!s.no,
               side = $("pv-side"),
               frame = $("pv-frame"),
               ask = unknown(s),
@@ -2944,7 +3159,7 @@
             decryptFile(s.pic.enc, s.pic.mime).then(function (u) {
               im.src = u;
             });
-            function choose(i) {
+            function choose(i, change) {
               chosen = i;
               marks.forEach(function (m, j) {
                 if (m) m.classList.toggle("on", i === j);
@@ -2952,7 +3167,7 @@
               rows.forEach(function (m, j) {
                 m.classList.toggle("on", i === j);
               });
-              if (form) form.hidden = i < 0 || !!PEOPLE[s.faces[i].id];
+              if (form) form.hidden = i < 0 || !(change || unnamed(s.faces[i]));
               if (form && !form.hidden) {
                 form.sync();
                 form.scrollIntoView({ block: "nearest" });
@@ -2963,15 +3178,20 @@
               closeGallery();
               pick("p", id);
             }
+            // Only people still to be identified are numbered on the photo itself. The others keep their number in the
+            // list, and pressing it (or pointing at the row) shows where they are.
             s.faces.forEach(function (f, i) {
               var p = PEOPLE[f.id],
-                n = s.faces.length > 1 || !p ? String(i + 1) : "";
+                ask1 = unnamed(f),
+                n = s.faces.length > 1 || ask1 ? String(i + 1) : "",
+                who = p ? p.name_he : f.name || "";
+              if (f.skip && !owner) return;
               if (f.x != null && n) {
                 marks[i] = el("button", {
-                  class: "mark",
+                  class: "mark" + (ask1 ? "" : " done"),
                   text: n,
                   style: "left:" + f.x * 100 + "%;top:" + Math.max(f.y * 100, 5) + "%",
-                  "aria-label": "אדם " + n + (p ? ": " + p.name_he : ""),
+                  "aria-label": "אדם " + n + (who ? ": " + who : ""),
                   on: function () {
                     choose(i);
                   },
@@ -2979,7 +3199,18 @@
                 frame.append(marks[i]);
               }
               rows[i] = el("li", {}, [
-                n ? el("i", { text: n }) : null,
+                n && marks[i] && !ask1
+                  ? el("button", {
+                      class: "at",
+                      text: n,
+                      "aria-label": "איפה בתמונה: " + (who || "אדם " + n),
+                      on: function () {
+                        choose(chosen === i ? -1 : i);
+                      },
+                    })
+                  : n
+                    ? el("i", { text: n })
+                    : null,
                 p
                   ? el("button", {
                       class: "lk",
@@ -2988,15 +3219,36 @@
                         go(p.id);
                       },
                     })
-                  : el("button", {
-                      class: f.guess ? "q" : "",
-                      text: f.guess ? "השערה: " + f.guess : "לא ידוע. מזהים?",
+                  : ask1
+                    ? el("button", {
+                        class: f.guess ? "q" : "",
+                        text: f.guess ? "השערה: " + f.guess : "לא ידוע. מזהים?",
+                        on: function () {
+                          choose(i);
+                          form.querySelector("input").focus();
+                        },
+                      })
+                    : el("span", { class: f.name ? "" : "alt", text: f.name || "לא צריך לזהות" }),
+                owner && !ask1 && f.x != null
+                  ? el("button", {
+                      class: "chg",
+                      text: "שינוי",
+                      "aria-label": "שינוי הזיהוי של אדם " + (i + 1),
                       on: function () {
-                        choose(i);
+                        choose(i, true);
                         form.querySelector("input").focus();
                       },
-                    }),
+                    })
+                  : null,
               ]);
+              if (marks[i] && !ask1) {
+                rows[i].addEventListener("mouseenter", function () {
+                  marks[i].classList.add("see");
+                });
+                rows[i].addEventListener("mouseleave", function () {
+                  marks[i].classList.remove("see");
+                });
+              }
             });
             side.append(
               el("button", { class: "g-close", type: "button", text: "סגירה", on: closeShot }),
@@ -3024,7 +3276,15 @@
             if (s.note) side.append(el("p", { text: s.note }));
             if (s.source) side.append(el("p", { class: "alt", text: "מקור: " + s.source }));
             side.append(el("h3", { text: "מי בתמונה" }), el("ul", { class: "who" }, rows));
-            if (ask) {
+            if (done) side.querySelector("h3").before(done);
+            if (owner) {
+              form = ownerForm(s, function () {
+                return chosen;
+              });
+              side.querySelector("h3").before(form);
+              choose(s.faces.length === 1 && ask ? 0 : -1);
+              if (s.faces.length > 1 && ask && !done) form.before(el("p", { class: "alt", text: "לחצו על מספר בתמונה כדי לשמור מי זה." }));
+            } else if (ask) {
               // The answer goes out as a message the relative sends; the page itself stores nothing.
               var inp = el("input", { id: "tellname", type: "text", autocomplete: "off", placeholder: "שם, או כל פרט שזכור לכם" }),
                 lab = el("label", { for: "tellname" }),
@@ -3058,6 +3318,203 @@
               choose(s.faces.length === 1 ? 0 : -1);
               if (s.faces.length > 1) form.before(el("p", { class: "alt", text: "לחצו על מספר בתמונה כדי לכתוב מי זה." }));
             }
+          }
+          // ---- saving who is in the photo directly (only where an access code was set, see setupBox) ----
+          function saveError(e) {
+            return e.status === 401
+              ? "קוד הגישה לא תקף יותר. צריך ליצור קוד חדש."
+              : e.status === 403 || e.status === 404
+                ? "לקוד הגישה אין הרשאה לשמור באתר הזה."
+                : "השמירה לא הצליחה. בדקו את החיבור לאינטרנט ונסו שוב.";
+          }
+          function ownerForm(s, chosen) {
+            var inp = el("input", { id: "tellname", type: "text", autocomplete: "off", placeholder: "חיפוש שם בעץ, או שם אחר" }),
+              lab = el("label", { for: "tellname" }),
+              list = el("ul", { class: "opts" }),
+              sure = el("input", { type: "checkbox", id: "tellguess" }),
+              msg = el("p", { role: "alert" }),
+              skip = el("button", { type: "button", text: "לא צריך לזהות", on: function () { save({ skip: true }); } }),
+              back = el("button", { type: "button", text: "ביטול הזיהוי", on: function () { save(null); } }),
+              busy = false,
+              form = el("div", { class: "tell own" }, [
+                lab,
+                inp,
+                el("label", { class: "ck", for: "tellguess" }, [sure, "לא בטוח, לשמור רק כהשערה"]),
+                list,
+                msg,
+                el("div", {}, [skip, back]),
+              ]);
+            function save(entry) {
+              if (busy) return;
+              busy = true;
+              form.classList.add("busy");
+              msg.textContent = "שומר…";
+              var i = chosen(),
+                f = s.faces[i],
+                before = f.entry;
+              saveId(s.no, i + 1, entry).then(
+                function () {
+                  setFace(f, entry);
+                  pvSaved = true;
+                  drawInfo();
+                  if (!$("pv").classList.contains("open") || pvList[pvAt] !== s) return;
+                  var p = PEOPLE[f.id],
+                    undo = el("button", {
+                      type: "button",
+                      text: "ביטול",
+                      on: function () {
+                        undo.disabled = true;
+                        saveId(s.no, i + 1, before).then(
+                          function () {
+                            setFace(f, before);
+                            drawInfo();
+                            if (pvList[pvAt] === s) drawShot();
+                          },
+                          function (e) {
+                            undo.disabled = false;
+                            note.firstChild.textContent = saveError(e);
+                          },
+                        );
+                      },
+                    }),
+                    note = el("div", { class: "saved", role: "status" }, [
+                      el("span", {
+                        text:
+                          "נשמר. אדם " +
+                          (i + 1) +
+                          ": " +
+                          (p ? p.name_he : f.name || (f.guess ? "השערה, " + f.guess : f.skip ? "לא צריך לזהות" : "לא ידוע")) +
+                          ". אצל כולם זה יופיע בעוד כדקה.",
+                      }),
+                      undo,
+                    ]);
+                  drawShot(note);
+                },
+                function (e) {
+                  busy = false;
+                  form.classList.remove("busy");
+                  msg.textContent = saveError(e);
+                },
+              );
+            }
+            function draw() {
+              var q = inp.value.trim(),
+                words = norm(q).split(/\s+/).filter(Boolean);
+              list.innerHTML = "";
+              msg.textContent = "";
+              if (!words.length) return;
+              DATA.people
+                .filter(function (p) {
+                  var t = norm([p.name_he].concat(p.name_alt || []).join(" "));
+                  return words.every(function (w) {
+                    return t.indexOf(w) >= 0;
+                  });
+                })
+                .slice(0, 6)
+                .forEach(function (p) {
+                  list.append(
+                    el("li", {}, [
+                      el(
+                        "button",
+                        {
+                          type: "button",
+                          on: function () {
+                            save(sure.checked ? { guess: p.name_he } : { id: p.id });
+                          },
+                        },
+                        [el("b", { text: p.name_he }), el("small", { text: [years(p), BR[p.branch].label].filter(Boolean).join(" · ") })],
+                      ),
+                    ]),
+                  );
+                });
+              list.append(
+                el("li", {}, [
+                  el("button", {
+                    type: "button",
+                    text: "לשמור „" + q + "” בלי קישור לעץ",
+                    on: function () {
+                      save(sure.checked ? { guess: q } : { name: q });
+                    },
+                  }),
+                ]),
+              );
+            }
+            inp.addEventListener("input", draw);
+            form.sync = function () {
+              var f = s.faces[chosen()];
+              lab.textContent = "מי זה מספר " + (chosen() + 1) + "?";
+              inp.value = "";
+              sure.checked = false;
+              skip.hidden = !!f.skip;
+              back.hidden = unnamed(f) && !f.guess;
+              draw();
+            };
+            return form;
+          }
+          // Opened by adding #edit to the page address; relatives never see it.
+          var setup = false;
+          function openSetup() {
+            closeShot();
+            setup = !editCode();
+            gTab = "help";
+            gPick = { person: "", branch: "", town: "" };
+            history.replaceState(null, "", location.pathname + location.search);
+            openGallery();
+          }
+          addEventListener("hashchange", function () {
+            if (location.hash === "#edit" && shotsReady()) openSetup();
+          });
+          function setupBox() {
+            var inp = el("input", { id: "editcode", type: "password", autocomplete: "off", spellcheck: "false", dir: "ltr" }),
+              msg = el("p", { role: "alert" }),
+              ok = el("button", { type: "submit", text: "שמירה במכשיר הזה" }),
+              f = el("form", { class: "tell setup" }, [
+                el("h3", { text: "עדכון ישיר מהמכשיר הזה" }),
+                el("p", { text: "פעם אחת בכל מכשיר. אחר כך כל שם ששומרים בתמונה נכנס ישר לאתר." }),
+                el("ol", {}, [
+                  el("li", {}, [
+                    el("a", {
+                      href: "https://github.com/settings/personal-access-tokens/new?name=family-tree-photos&description=Saving+photo+names+from+the+family+tree+page&target_name=drorkochan-web&expires_in=366&contents=write",
+                      target: "_blank",
+                      rel: "noopener",
+                      text: "יצירת קוד גישה ב-GitHub",
+                    }),
+                  ]),
+                  el("li", {}, ["תחת ", el("bdi", { text: "Repository access" }), " לבחור ", el("bdi", { text: "Only select repositories" }), ", ואז ", el("bdi", { text: "family-roots-map" }), " בלבד."]),
+                  el("li", {}, ["ללחוץ ", el("bdi", { text: "Generate token" }), ", להעתיק את הקוד ולהדביק כאן:"]),
+                ]),
+                el("label", { for: "editcode", text: "קוד הגישה" }),
+                inp,
+                msg,
+                el("div", {}, [
+                  ok,
+                  el("button", { type: "button", text: "לא עכשיו", on: function () { setup = false; drawGallery(); } }),
+                ]),
+                el("p", { class: "alt", text: "הקוד נשמר רק בדפדפן הזה. מי שמחזיק בו יכול לשנות את קובצי האתר, לכן לא שולחים אותו לאיש, ולא שומרים אותו במחשב משותף." }),
+              ]);
+            f.addEventListener("submit", function (e) {
+              e.preventDefault();
+              var c = inp.value.trim();
+              if (!c) return;
+              ok.disabled = true;
+              msg.textContent = "בודק…";
+              idsApi({ code: c }).then(
+                function () {
+                  if (editCode(c) !== c) {
+                    ok.disabled = false;
+                    msg.textContent = "הדפדפן לא מאפשר לשמור את הקוד.";
+                    return;
+                  }
+                  setup = false;
+                  drawGallery();
+                },
+                function (e) {
+                  ok.disabled = false;
+                  msg.textContent = e.status === 401 ? "הקוד לא תקין. כדאי להעתיק אותו שוב." : saveError(e);
+                },
+              );
+            });
+            return f;
           }
           // ---- the gallery ----
           var gTab = "all",
@@ -3145,7 +3602,22 @@
               row;
             body.innerHTML = "";
             body.scrollTop = 0;
-            if (gTab === "help") body.append(el("p", { class: "g-lead", text: "אנחנו לא יודעים מי האנשים בתמונות האלה. פתחו תמונה, לחצו על המספר של מי שאתם מזהים וכתבו מי זה." }));
+            if (setup) body.append(setupBox());
+            else if (editCode())
+              body.append(
+                el("div", { class: "saved g-own" }, [
+                  el("span", { text: "עדכון ישיר פעיל במכשיר הזה: שם ששומרים בתמונה נכנס ישר לאתר." }),
+                  el("button", {
+                    type: "button",
+                    text: "הפסקה",
+                    on: function () {
+                      editCode(null);
+                      drawGallery();
+                    },
+                  }),
+                ]),
+              );
+            if (gTab === "help" && !setup && !editCode()) body.append(el("p", { class: "g-lead", text: "אנחנו לא יודעים מי האנשים בתמונות האלה. פתחו תמונה, לחצו על המספר של מי שאתם מזהים וכתבו מי זה." }));
             if (!list.length) body.append(el("p", { class: "g-lead", text: "אין תמונות שמתאימות לסינון הזה." }));
             list.forEach(function (s) {
               if (dec(s) !== last) {
@@ -6168,6 +6640,7 @@
             savedEra = +localStorage.getItem("familyTreeEra.v1");
           } catch (e) {}
           if (savedEra) setEra(savedEra);
+          if (h === "edit" && shotsReady()) openSetup();
           // Portraits are decrypted after the tree is already on screen.
           Promise.all(
             DATA.people.map(function (p) {
@@ -6247,6 +6720,7 @@
         }
         $("logout").addEventListener("click", function () {
           forgetKey();
+          editCode(null);
           location.replace(location.pathname);
         });
         start();
