@@ -197,6 +197,14 @@
       dd {
         margin: 0;
       }
+      .proof ol {
+        margin: 6px 0;
+        padding-inline-start: 22px;
+        list-style: decimal;
+      }
+      .proof li {
+        margin: 6px 0;
+      }
       .lk {
         text-decoration: underline;
         text-decoration-color: #b3b9c1;
@@ -1184,6 +1192,12 @@
       }
       #info .body > * {
         break-inside: avoid;
+      }
+      #info .body h3 {
+        break-after: avoid;
+      }
+      #info .body > .proof {
+        break-inside: auto;
       }
       #info .body p:first-child {
         margin-top: 0;
@@ -4511,6 +4525,21 @@
             if ((p.name_alt || []).length) b.append(el("div", { class: "alt" }, [el("bdi", { text: p.name_alt.join(" · ") })]));
             if (!p.verified) b.append(el("div", { class: "q", text: "כיוון פתוח לבדיקה" }));
             if (p.bio) b.append(el("p", { text: bi(p.bio) }));
+            // How we know: a short list of the records that prove an identification.
+            if (p.proof)
+              b.append(
+                el("section", { class: "proof" }, [
+                  el("h3", { text: p.proof.title }),
+                  el(
+                    "ol",
+                    {},
+                    p.proof.items.map(function (s) {
+                      return el("li", { text: bi(s) });
+                    }),
+                  ),
+                  p.proof.note ? el("p", { text: bi(p.proof.note) }) : "",
+                ]),
+              );
             if ((LIFE[p.id] || []).length) b.append(el("h3", { text: "מסלול לפי שנים" }), lifeList(p));
             var dl = el("dl");
             function row(k, kids) {
