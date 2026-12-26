@@ -3721,6 +3721,13 @@
             var k = STACK_OF[id];
             return k && !STACKS[k].open ? k : id;
           }
+          function siblings(a, b) {
+            return parentsOf(a).some(function (r) {
+              return parentsOf(b).some(function (o) {
+                return o.from === r.from;
+              });
+            });
+          }
           function parentsOf(id) {
             if (STACKS[id]) return STACKS[id].parents;
             return REL.filter(function (r) {
@@ -4026,8 +4033,11 @@
             // node orders known to work well for the current data (see runSeed); only a head start
             LAYOUT_FIRST = [
               [
-                7, 97928, 74282, 33186, 93137, 64408, 61711, 49868, 23747, 55795, 74661, 75363,
-                12689, 69998, 69466, 13462, 85131, 27112, 4665, 21191, 52678, 91137,
+                183, 65143, 10976, 49857, 60965, 33939, 74080, 67299, 90024, 53272, 37444, 61329,
+                36758, 12163, 70282, 56790, 37811, 36021, 41445, 62377, 49565, 62629, 77290, 86675,
+                13257, 51071, 49802, 58391, 91531, 4350, 10262, 16093, 50235, 80120, 64038, 68405,
+                38393, 54252, 46279, 60132, 25209, 13008, 80077, 59633, 30878, 74106, 86122, 98134,
+                14919, 98360, 85107, 49746, 49689, 6949, 85400, 42769, 96213, 57283, 53824, 2747,
               ],
               [
                 7, 56096, 22209, 92266, 99961, 94192, 32037, 33427, 54185, 43116, 10074, 11198,
@@ -4039,7 +4049,7 @@
                 23893, 11025,
               ],
             ],
-            LAYOUT_MEMO = "familyTreeLayout.v5",
+            LAYOUT_MEMO = "familyTreeLayout.v6",
             layoutCache = {};
           function hashStr(str) {
             var h = 2166136261;
@@ -4292,10 +4302,27 @@
                 gh = g.graph().height,
                 ux = {},
                 pos = {};
+              // Orders come out in either direction. The first branch of each family always goes on the left, so the
+              // sides stay the same from one visit, or one update, to the next.
+              var lean = 0;
+              Object.keys(FAM).forEach(function (f) {
+                var x = [0, 0],
+                  n = [0, 0];
+                unitIds.forEach(function (u) {
+                  units[u].members.forEach(function (id) {
+                    var k = FAM[f].branches.indexOf(PEOPLE[id].branch);
+                    if (k < 0) return;
+                    k = Math.min(k, 1);
+                    x[k] += g.node(u).x;
+                    n[k]++;
+                  });
+                });
+                if (n[0] && n[1]) lean += x[0] / n[0] - x[1] / n[1];
+              });
               unitIds.forEach(function (u) {
                 var d = g.node(u);
-                ux[u] = { x: gw - d.x, y: d.y };
-              }); // mirror for RTL
+                ux[u] = { x: lean > 0 ? gw - d.x : d.x, y: d.y };
+              });
               function parentX(id) {
                 var ps = parentsOf(id).filter(function (r) {
                   return vis(r.from);
@@ -4972,6 +4999,7 @@
 
             // possible relatives / business ties: arcs above the cards
             layout.sideLinks.forEach(function (r) {
+              if (r.type === "business" && siblings(r.from, r.to)) return; // the family line joins them; the card names the tie
               var a = P[r.from],
                 b = P[r.to],
                 d;
