@@ -4134,15 +4134,18 @@
           function personOn(id) {
             return visible(id) && (!Object.keys(only).length || !!only[PEOPLE[id].branch]);
           }
-          // Big families: children with no spouse, child or other link of their own are folded behind a small "+N"
-          // button under their parents, which opens and closes on click.
-          // STACKS: button id -> {kids, parents, open}; STACK_OF: person id -> button id.
+          // Big families are folded behind a small button under the parents, which opens and closes on click: children
+          // with no spouse, child or other link of their own, and, under a couple of the direct line, also children who
+          // are not on that line, together with their spouses and descendants. The direct line is everyone above the
+          // couples that join two families. A child with a photo, or with a link to someone outside, stays out.
+          // STACKS: button id -> {kids, all, fams, parents, open}; "all" also holds the kids' own families.
+          // STACK_OF: person id, or the id of a button inside another stack -> button id.
           var STACK_MIN = 3,
             STACKS = {},
             STACK_OF = {};
           function drawnId(id) {
-            var k = STACK_OF[id];
-            return k && !STACKS[k].open ? k : id;
+            for (var k = STACK_OF[id], d = id; k; k = STACK_OF[k]) if (!STACKS[k].open) d = k;
+            return d;
           }
           function siblings(a, b) {
             return parentsOf(a).some(function (r) {
@@ -4157,16 +4160,63 @@
               return r.type === "parent_child" && r.to === id;
             });
           }
+          function spousesOf(id) {
+            return REL.filter(function (r) {
+              return r.type === "marriage" && (r.from === id || r.to === id);
+            });
+          }
+          function childrenOf(id) {
+            return REL.filter(function (r) {
+              return r.type === "parent_child" && r.from === id;
+            }).map(function (r) {
+              return r.to;
+            });
+          }
           (function () {
             var linked = {},
-              groups = {};
+              tied = {},
+              line = {},
+              leaves = {},
+              families = {};
+            function climb(id) {
+              if (line[id]) return;
+              line[id] = true;
+              parentsOf(id).forEach(function (r) {
+                climb(r.from);
+              });
+            }
             REL.forEach(function (r) {
               linked[r.from] = true;
               if (r.type !== "parent_child") linked[r.to] = true;
+              if (r.type !== "parent_child" && r.type !== "marriage") tied[r.from] = tied[r.to] = true;
+              if (r.type === "marriage" && homeOf(r.from) !== homeOf(r.to)) {
+                climb(r.from);
+                climb(r.to);
+              }
             });
-            DATA.people.forEach(function (p) {
-              var ps = parentsOf(p.id);
-              if (!ps.length || linked[p.id] || (p.photos || []).length) return;
+            // someone with their spouses and descendants, or null when one of them has to stay in sight
+            function household(id) {
+              var out = [id],
+                ok = free(id);
+              spousesOf(id).forEach(function (r) {
+                var s = r.from === id ? r.to : r.from;
+                out.push(s);
+                ok = ok && free(s) && !parentsOf(s).length && spousesOf(s).length === 1;
+                childrenOf(s).forEach(function (c) {
+                  ok = ok && childrenOf(id).indexOf(c) >= 0;
+                });
+              });
+              if (!ok) return null;
+              childrenOf(id).forEach(function (c) {
+                var h = out && household(c);
+                out = h && out.concat(h);
+              });
+              return out;
+            }
+            function free(id) {
+              return !line[id] && !tied[id] && !(PEOPLE[id].photos || []).length;
+            }
+            function group(into, p, ps) {
               var k =
                 "+" +
                 ps
@@ -4175,24 +4225,47 @@
                   })
                   .sort()
                   .join("+");
-              (groups[k] = groups[k] || []).push(p);
+              (into[k] = into[k] || []).push(p);
+            }
+            DATA.people.forEach(function (p) {
+              var ps = parentsOf(p.id);
+              if (!ps.length) return;
+              if (
+                ps.every(function (r) {
+                  return line[r.from];
+                }) &&
+                household(p.id)
+              )
+                group(families, p, ps);
+              else if (!linked[p.id] && !(p.photos || []).length) group(leaves, p, ps);
             });
-            Object.keys(groups).forEach(function (k) {
-              var g = groups[k];
-              if (g.length < STACK_MIN) return;
-              STACKS[k] = {
-                kids: g
-                  .sort(function (a, b) {
-                    return birthYear(a) - birthYear(b);
-                  })
-                  .map(function (p) {
-                    STACK_OF[p.id] = k;
-                    return p.id;
-                  }),
-                parents: parentsOf(g[0].id),
-                open: false,
-              };
-              PEOPLE[k] = { id: k, branch: g[0].branch, name_he: "+" + g.length + " ילדים", verified: true };
+            [families, leaves].forEach(function (groups) {
+              Object.keys(groups).forEach(function (k) {
+                var g = groups[k];
+                if (g.length < STACK_MIN) return;
+                var st = (STACKS[k] = {
+                  kids: g
+                    .sort(function (a, b) {
+                      return birthYear(a) - birthYear(b);
+                    })
+                    .map(function (p) {
+                      return p.id;
+                    }),
+                  all: [],
+                  parents: parentsOf(g[0].id),
+                  open: false,
+                });
+                st.kids.forEach(function (id) {
+                  st.all = st.all.concat(groups === families ? household(id) : id);
+                });
+                st.fams = st.all.length > st.kids.length;
+                // a stack of children inside a folded family is a button within the outer one
+                if (STACK_OF[st.kids[0]]) STACK_OF[k] = STACK_OF[st.kids[0]];
+                st.all.forEach(function (id) {
+                  STACK_OF[id] = k;
+                });
+                PEOPLE[k] = { id: k, branch: g[0].branch, name_he: "+" + g.length + " ילדים", verified: true };
+              });
             });
             function birthYear(p) {
               return +((/\d{4}/.exec((p.birth && p.birth.date) || "") || [])[0] || 9999);
@@ -4454,25 +4527,8 @@
             LAYOUT_MIN_TRIES = 24,
             LAYOUT_BUDGET_MS = 1200,
             // node orders known to work well for the current data (see runSeed); only a head start
-            LAYOUT_FIRST = [
-              [
-                183, 65143, 10976, 49857, 60965, 33939, 74080, 67299, 90024, 53272, 37444, 61329,
-                36758, 12163, 70282, 56790, 37811, 36021, 41445, 62377, 49565, 62629, 77290, 86675,
-                13257, 51071, 49802, 58391, 91531, 4350, 10262, 16093, 50235, 80120, 64038, 68405,
-                38393, 54252, 46279, 60132, 25209, 13008, 80077, 59633, 30878, 74106, 86122, 98134,
-                14919, 98360, 85107, 49746, 49689, 6949, 85400, 42769, 96213, 57283, 53824, 2747,
-              ],
-              [
-                7, 56096, 22209, 92266, 99961, 94192, 32037, 33427, 54185, 43116, 10074, 11198,
-                47441, 15282, 31176, 39058, 96799, 83642, 64440, 42854, 50840, 78663, 4142, 39966,
-                20669, 39082, 26484, 99406, 68921, 77371, 81882, 28990, 9071, 22618, 42041, 96621,
-                28658, 47236, 55595, 8075, 71720, 7198, 4186, 22128, 48463, 55084, 54227, 79212,
-                56636, 77711, 40120, 6552, 58093, 16652, 80615, 74714, 24805, 50599, 32565, 23080,
-                49333, 76184, 11064, 88359, 91788, 50697, 22117, 80989, 27490, 91363, 22651, 13199,
-                23893, 11025,
-              ],
-            ],
-            LAYOUT_MEMO = "familyTreeLayout.v6",
+            LAYOUT_FIRST = [38, [94, 58728, 76226, 88359, 80186, 92321, 8205, 87652, 12188, 9920, 99683]],
+            LAYOUT_MEMO = "familyTreeLayout.v7",
             layoutCache = {};
           function hashStr(str) {
             var h = 2166136261;
@@ -4714,11 +4770,14 @@
             var key = ids.join("|"),
               cacheKey =
                 key +
-                ids
+                Object.keys(STACKS)
                   .filter(function (id) {
-                    return STACKS[id] && STACKS[id].open;
+                    return STACKS[id].open && (inside[id] || inside[STACK_OF[id]]);
                   })
-                  .join("|open:");
+                  .map(function (id) {
+                    return "|open:" + id;
+                  })
+                  .join("");
             if (layoutCache[cacheKey]) return layoutCache[cacheKey];
 
             function drawn(id) {
@@ -4726,6 +4785,7 @@
             }
             function unitWidth(u) {
               var n = units[u].members.length;
+              if (units[u].at) return units[u].width;
               return n ? n * NODE_W + (n - 1) * COUPLE_GAP : 1;
             }
             var unitOf = {},
@@ -4755,16 +4815,116 @@
               }
               extraMarriages.push(r);
             });
-            ids.forEach(function (id) {
-              if (!unitOf[id]) {
-                var u = "p:" + id;
-                units[u] = { id: u, members: drawn(id), rels: [] };
-                unitOf[id] = u;
-              }
-            });
-
             var edges = [],
               childEdges = []; // childEdges: {pair:[a,b]} or {parent}, child
+            ids.forEach(function (id) {
+              if (unitOf[id]) return;
+              var u = (unitOf[id] = "p:" + id);
+              if (!STACKS[id]) units[u] = { id: u, members: [id], rels: [] };
+              else stackUnits(id, u);
+            });
+            // A stack is one unit for each generation in it, one under the other. The units are there when it is
+            // folded too, with no width, so the order of everyone else does not depend on it.
+            function stackUnits(k, u) {
+              var rows = [],
+                rels = [];
+              for (var n = depth(STACKS[k].kids); n > 0; n--) rows.unshift({ id: u + (n > 1 ? "#" + n : ""), members: [], rels: [], at: {}, width: 1 });
+              if (STACKS[k].open) {
+                var b = side(STACKS[k].kids.map(household));
+                b.cards.forEach(function (c) {
+                  var o = rows[c.row];
+                  o.at[c.id] = { x: c.x, y: c.y };
+                  o.width = b.width;
+                  if (STACKS[c.id]) return;
+                  o.members.push(c.id);
+                  unitOf[c.id] = o.id;
+                });
+              }
+              rows[0].rels = rels;
+              rows.forEach(function (o, i) {
+                units[o.id] = o;
+                if (i) edges.push([rows[i - 1].id, o.id, 8, "st:" + o.id]);
+              });
+              function depth(kids) {
+                return kids.length
+                  ? 1 +
+                      Math.max.apply(
+                        null,
+                        kids.map(function (i) {
+                          return depth(childrenOf(i));
+                        }),
+                      )
+                  : 0;
+              }
+              // blocks next to each other, the first on the right; x is measured from the middle
+              function side(blocks) {
+                var w = -COUPLE_GAP,
+                  cards = [];
+                blocks.forEach(function (b) {
+                  w += b.width + COUPLE_GAP;
+                });
+                var x = w / 2;
+                blocks.forEach(function (b) {
+                  b.cards.forEach(function (c) {
+                    cards.push({ id: c.id, x: c.x + x - b.width / 2, y: c.y, row: c.row });
+                  });
+                  x -= b.width + COUPLE_GAP;
+                });
+                return { width: w, cards: cards };
+              }
+              // one of the children, the spouses beside them, and their own children below
+              function household(id) {
+                var m = [id],
+                  below = [];
+                spousesOf(id).forEach(function (r, i) {
+                  m[i % 2 ? "unshift" : "push"](r.from === id ? r.to : r.from);
+                  rels.push(r);
+                });
+                var top = side(
+                    m.map(function (i) {
+                      return { width: NODE_W, cards: [{ id: i, x: 0, y: 0, row: 0 }] };
+                    }),
+                  ),
+                  xOf = {};
+                top.cards.forEach(function (c) {
+                  xOf[c.id] = c.x;
+                });
+                childrenOf(id).forEach(function (c) {
+                  var ps = parentsOf(c),
+                    s = STACK_OF[c] !== k && STACK_OF[c];
+                  if (s && !xOf[s]) {
+                    xOf[s] = 1;
+                    top.cards.push({
+                      id: s,
+                      x:
+                        ps.reduce(function (n, r) {
+                          return n + xOf[r.from];
+                        }, 0) / ps.length,
+                      y: NODE_H / 2 + 13,
+                      row: 0,
+                    });
+                  }
+                  if (s && !STACKS[s].open) return;
+                  childEdges.push(
+                    Object.assign(ps.length === 2 ? { pair: [ps[0].from, ps[1].from] } : { parent: id }, {
+                      child: c,
+                      verified: ps.every(function (r) {
+                        return r.verified;
+                      }),
+                    }),
+                  );
+                  below.push(household(c));
+                });
+                if (!below.length) return top;
+                var kids = side(below);
+                kids.cards.forEach(function (c) {
+                  top.cards.push({ id: c.id, x: c.x, y: c.y, row: c.row + 1 });
+                });
+                top.width = Math.max(top.width, kids.width);
+                return top;
+              }
+            }
+
             ids.forEach(function (child) {
               var ps = parentsOf(child).filter(function (r) {
                 return vis(r.from);
@@ -4918,7 +5078,14 @@
               }
               unitIds.forEach(function (u) {
                 var m = units[u].members.slice(),
-                  c = ux[u];
+                  c = ux[u],
+                  at = units[u].at;
+                if (at) {
+                  Object.keys(at).forEach(function (id) {
+                    pos[id] = { x: c.x + at[id].x, y: c.y + at[id].y };
+                  });
+                  return;
+                }
                 if (m.length > 1) {
                   // first member is drawn on the right: put the end whose parents are further right there
                   var a = parentX(m[0]),
@@ -4941,6 +5108,7 @@
               unitIds.forEach(function (u) {
                 var m = units[u].members;
                 if (
+                  units[u].at ||
                   m.some(function (id) {
                     return parentX(id) !== null;
                   })
@@ -5029,7 +5197,7 @@
                     s = spans[k] || (spans[k] = { y: c.y, lo: sx, hi: sx, sx: sx, kids: [], units: {}, from: from });
                   s.lo = Math.min(s.lo, c.x);
                   s.hi = Math.max(s.hi, c.x);
-                  s.units[unitOf[STACKS[STACK_OF[e.child]] ? STACK_OF[e.child] : e.child]] = true;
+                  s.units[unitOf[e.child]] = true;
                   s.kids.push(c.x);
                 });
                 spans = Object.values(spans);
@@ -5665,7 +5833,7 @@
                       role: "button",
                       tabindex: "0",
                       "aria-expanded": st.open,
-                      "aria-label": (st.open ? "קיפול " : "פתיחת ") + st.kids.length + " ילדים",
+                      "aria-label": (st.open ? "קיפול " : "פתיחת ") + st.kids.length + " ילדים" + (st.fams ? " ומשפחותיהם" : ""),
                       style: "--c:" + col(p.branch) + ";left:" + P[id].x + "px;top:" + P[id].y + "px",
                     },
                     [el("b", { text: st.kids.length }), chevron()],
@@ -5782,10 +5950,12 @@
               });
             if (on)
               Object.keys(STACKS).forEach(function (k) {
-                var n = STACKS[k].kids.filter(function (i) {
-                  return on[i];
-                }).length;
-                if (n) on[k] = 1;
+                if (
+                  STACKS[k].all.some(function (i) {
+                    return on[i];
+                  })
+                )
+                  on[k] = 1;
               });
             tree.classList.toggle("focus", !!on);
             stage.querySelectorAll(".n").forEach(function (n) {
@@ -5908,7 +6078,7 @@
                 view.y = tree.clientHeight / 2 - q.y * view.k;
                 glide();
               }
-            } else if (sel && TOWNS[sel.id].people.some(visible)) fitIds(TOWNS[sel.id].people, 1);
+            } else if (sel && sel.k !== "p" && TOWNS[sel.id].people.some(visible)) fitIds(TOWNS[sel.id].people, 1);
             else fitAll();
           }
           function zoom(f, cx, cy) {
@@ -5991,7 +6161,7 @@
             if (STACKS[p.id]) {
               if (STACKS[p.id].open) return hideTip();
               tip.append(
-                el("b", { text: "עוד " + STACKS[p.id].kids.length + " ילדים, לחיצה פותחת" }),
+                el("b", { text: "עוד " + STACKS[p.id].kids.length + " ילדים" + (STACKS[p.id].fams ? " ומשפחותיהם" : "") + ", לחיצה פותחת" }),
                 el(
                   "ul",
                   {},
@@ -6064,15 +6234,15 @@
             var b = layout.pos[top];
             view.x += (a.x - b.x) * view.k;
             view.y += (a.y - b.y) * view.k;
-            if (!st.open && sel && STACK_OF[sel.id] === k) return clear();
+            if (!st.open && sel && drawnId(sel.id) !== sel.id) return clear();
             mark();
             var out =
               st.open &&
-              st.kids.some(function (i) {
-                var x = layout.pos[i].x * view.k + view.x;
+              st.all.some(function (i) {
+                var x = layout.pos[drawnId(i)].x * view.k + view.x;
                 return x < (NODE_W / 2) * view.k || x > tree.clientWidth - (NODE_W / 2) * view.k;
               });
-            if (out) fitIds(st.kids.concat(k, top), Math.max(view.k, 0.3));
+            if (out) fitIds(st.all.concat(k, top), Math.max(view.k, 0.3));
             else apply();
           }
           tree.addEventListener("pointerup", up);
@@ -7138,7 +7308,7 @@
             }
             if (k === "p" && (fam === "all" || !visible(id))) setFam(homeOf(id), true);
             if (k === "p" && drawnId(id) !== id) {
-              STACKS[STACK_OF[id]].open = true;
+              for (var s = STACK_OF[id]; s; s = STACK_OF[s]) STACKS[s].open = true;
               drawTree();
             }
             sel = { k: k, id: id };
