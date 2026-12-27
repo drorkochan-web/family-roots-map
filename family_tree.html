@@ -1881,6 +1881,51 @@
           width: 100%;
         }
       }
+      /* phone: the card is a sheet. Its header drags it up and down, and the tree/map handle gets a finger-sized area */
+      .grip {
+        display: none;
+      }
+      @media (max-width: 760px) {
+        #info {
+          height: var(--s, 40dvh);
+        }
+        .by-year #info {
+          height: var(--s, 32dvh);
+        }
+        .ih {
+          padding-top: 20px;
+          touch-action: none;
+          cursor: row-resize;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        .grip {
+          display: block;
+          position: absolute;
+          top: 0;
+          left: 50%;
+          width: 96px;
+          height: 24px;
+          margin-left: -48px;
+        }
+        .grip::after {
+          content: "";
+          position: absolute;
+          top: 8px;
+          left: 26px;
+          width: 44px;
+          height: 5px;
+          border-radius: 3px;
+          background: #7c858f;
+        }
+        #split {
+          z-index: 1001;
+        }
+        #split::before {
+          inset: -14px 0 -4px;
+          background: linear-gradient(var(--hair), var(--hair)) 0 22px/100% 1px no-repeat;
+        }
+      }
       /* photos: strip on a person's card, enlarged on hover; the full gallery; one photo with numbered people */
       .strip {
         position: sticky;
@@ -5596,6 +5641,7 @@
                 ]),
                 yearBody(),
               );
+              addGrip();
               I.scrollTop = 0;
             }
             if (!sel) return;
@@ -5610,6 +5656,7 @@
               p ? personBody(p) : townBody(t),
               (p && strip(p)) || "",
             );
+            addGrip();
             I.scrollTop = 0;
           }
           // ---- tree ----
@@ -7473,6 +7520,51 @@
             if (!sel) setWhen(null);
             clear();
           });
+          // On a phone the card's header drags it up and down. The header is rebuilt with every card, so #info listens.
+          function addGrip() {
+            $("info")
+              .querySelector(".ih")
+              .prepend(
+                el("div", {
+                  class: "grip",
+                  role: "separator",
+                  "aria-orientation": "horizontal",
+                  "aria-label": "שינוי גובה הכרטיסייה",
+                  tabindex: "0",
+                }),
+              );
+          }
+          var phone = matchMedia("(max-width: 760px)");
+          function cardTo(y) {
+            var b = document.body.getBoundingClientRect();
+            setSize("card", ((b.bottom - y) / b.height) * 100);
+          }
+          (function () {
+            var I = $("info"),
+              from = null;
+            I.addEventListener("pointerdown", function (e) {
+              if (!phone.matches || from || e.button || e.target.closest("button") || !e.target.closest(".ih")) return;
+              from = { id: e.pointerId, d: e.clientY - I.getBoundingClientRect().top };
+              I.setPointerCapture(e.pointerId);
+            });
+            I.addEventListener("pointermove", function (e) {
+              if (from && e.pointerId === from.id) cardTo(e.clientY - from.d);
+            });
+            ["pointerup", "pointercancel"].forEach(function (t) {
+              I.addEventListener(t, function (e) {
+                if (from && e.pointerId === from.id) from = null;
+              });
+            });
+            I.addEventListener("dblclick", function (e) {
+              if (phone.matches && e.target.closest(".ih") && !e.target.closest("button")) setSize("card", null);
+            });
+            I.addEventListener("keydown", function (e) {
+              var d = e.target.closest(".grip") && { ArrowUp: -30, ArrowDown: 30 }[e.key];
+              if (!d) return;
+              e.preventDefault();
+              cardTo(I.getBoundingClientRect().top + d);
+            });
+          })();
           // Two draggable dividers (tree/map, details/map). Sizes are remembered on this device; double click resets.
           var SIZES = {};
           try {
@@ -7481,7 +7573,15 @@
           function setSize(k, v) {
             var d = document.documentElement.style,
               n = k === "row" ? ["--t", "--m"] : ["--i", "--p"];
-            if (v == null) {
+            if (k === "card") {
+              if (v == null) {
+                delete SIZES.card;
+                d.removeProperty("--s");
+              } else {
+                SIZES.card = Math.max(14, Math.min(66, v));
+                d.setProperty("--s", SIZES.card + "dvh");
+              }
+            } else if (v == null) {
               delete SIZES[k];
               d.removeProperty(n[0]);
               d.removeProperty(n[1]);
@@ -7527,6 +7627,9 @@
             "split",
             "row",
             function (m) {
+              // on a phone, pulling the handle down past a small map pushes the card down with it
+              var info = $("info");
+              if (phone.matches && info.clientHeight && m.clientY + 100 > info.getBoundingClientRect().top) cardTo(m.clientY + 100);
               var q = span();
               return ((m.clientY - q.t) / q.h) * 100;
             },
