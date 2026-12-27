@@ -4527,8 +4527,8 @@
             LAYOUT_MIN_TRIES = 24,
             LAYOUT_BUDGET_MS = 1200,
             // node orders known to work well for the current data (see runSeed); only a head start
-            LAYOUT_FIRST = [38, [94, 58728, 76226, 88359, 80186, 92321, 8205, 87652, 12188, 9920, 99683]],
-            LAYOUT_MEMO = "familyTreeLayout.v7",
+            LAYOUT_FIRST = [38, 61, [94, 58728, 76226, 88359, 80186, 92321, 8205, 87652, 12188, 9920, 99683]],
+            LAYOUT_MEMO = "familyTreeLayout.v8",
             layoutCache = {};
           function hashStr(str) {
             var h = 2166136261;
@@ -5076,6 +5076,12 @@
                   }, 0) / ps.length
                 );
               }
+              function stackX(id, x) {
+                ids.forEach(function (k) {
+                  if (STACKS[k] && siblings(id, STACKS[k].kids[0])) x = ux["p:" + k].x;
+                });
+                return x;
+              }
               unitIds.forEach(function (u) {
                 var m = units[u].members.slice(),
                   c = ux[u],
@@ -5090,6 +5096,9 @@
                   // first member is drawn on the right: put the end whose parents are further right there
                   var a = parentX(m[0]),
                     b = parentX(m[m.length - 1]);
+                  // when only one of them has parents here, that one stands towards the folded brothers and sisters
+                  if (b === null) a = stackX(m[0], a);
+                  if (a === null) b = stackX(m[m.length - 1], b);
                   if (
                     (a !== null && b !== null && a < b) ||
                     (a !== null && b === null && a < c.x) ||
@@ -5199,6 +5208,20 @@
                   s.hi = Math.max(s.hi, c.x);
                   s.units[unitOf[e.child]] = true;
                   s.kids.push(c.x);
+                });
+                // The place of a stack counts too, folded or open: it opens next to the brother or sister who stays out,
+                // not on the side of the husband or wife, whose own parents hang there. Someone who stands between two
+                // spouses has no free side.
+                ids.forEach(function (k) {
+                  if (!STACKS[k]) return;
+                  ids.forEach(function (id) {
+                    var u = units[unitOf[id]];
+                    if (STACKS[id] || u.at || u.members.length < 2 || !siblings(id, STACKS[k].kids[0])) return;
+                    var i = u.members.indexOf(id),
+                      o = u.members[i ? i - 1 : 1];
+                    if ((i && i < u.members.length - 1) || parentX(o) === null) return;
+                    if ((pos[id].x - pos[o].x) * (ux["p:" + k].x - ux[u.id].x) < 0) cost += 4000;
+                  });
                 });
                 spans = Object.values(spans);
                 spans.forEach(function (s, i) {
