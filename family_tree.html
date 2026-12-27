@@ -2413,9 +2413,124 @@
           padding: 10px 16px 24px;
         }
       }
+
+      /* ---- the written version, for screen readers ---- */
+      #toread {
+        position: fixed;
+        top: 8px;
+        right: 8px;
+        z-index: 5000;
+        padding: 12px 18px;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 8px;
+      }
+      #toread:not(:focus) {
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      html:has(body.reading),
+      body.reading {
+        height: auto;
+      }
+      body.reading {
+        display: block;
+        overflow: auto;
+      }
+      body.reading > :not(#textview, #viewer, #pv, #lock, #msg) {
+        display: none !important;
+      }
+      #textview {
+        --tv-ink: #111;
+        --tv-bg: #fff;
+        --tv-link: #0b3d91;
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 20px 20px 80px;
+        font-size: 1.3rem;
+        line-height: 1.7;
+        color: var(--tv-ink);
+        overflow-wrap: anywhere;
+      }
+      #textview[hidden],
+      #textview [hidden] {
+        display: none !important;
+      }
+      #textview nav ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 24px;
+        margin: 0;
+        padding: 0 0 12px;
+        list-style: none;
+        border-bottom: 2px solid;
+      }
+      #textview a,
+      #textview button {
+        color: var(--tv-link);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      #textview nav a,
+      #textview button {
+        display: inline-block;
+        min-height: 44px;
+        padding: 5px 0;
+      }
+      #textview :focus-visible {
+        outline: 3px solid var(--tv-ink);
+      }
+      #textview h1 {
+        display: block;
+        font-size: 1.9rem;
+        margin: 24px 0 12px;
+      }
+      #textview h1:focus {
+        outline: none;
+      }
+      #textview h2 {
+        font-size: 1.5rem;
+        margin: 32px 0 8px;
+      }
+      #textview h3 {
+        font-size: 1.3rem;
+        margin: 20px 0 4px;
+      }
+      #textview main ul,
+      #textview main ol {
+        margin: 8px 0;
+        padding-inline-start: 1.6rem;
+      }
+      #textview main li {
+        margin: 8px 0;
+      }
+      #textview input {
+        display: block;
+        width: 100%;
+        min-height: 52px;
+        padding: 0 14px;
+        border: 2px solid var(--tv-ink);
+        border-radius: 8px;
+        background: var(--tv-bg);
+      }
+      @media (prefers-color-scheme: dark) {
+        body.reading {
+          background: #111;
+        }
+        #textview {
+          --tv-ink: #f5f5f5;
+          --tv-bg: #111;
+          --tv-link: #a9c8ff;
+        }
+      }
     </style>
   </head>
   <body>
+    <a id="toread" href="#read">מעבר לגרסה כתובה לקורא מסך</a>
     <div id="lock">
       <form id="lock-form" autocomplete="on">
         <div class="stripes">
@@ -2504,7 +2619,8 @@
     </section>
     <footer id="credits" hidden></footer>
     <div id="tip" role="tooltip"></div>
-    <div id="msg">טוען…</div>
+    <div id="textview" hidden></div>
+    <div id="msg" role="status">טוען…</div>
     <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="v-title">
       <div class="v-box">
         <div class="v-head">
@@ -2888,7 +3004,8 @@
               return (docCache[path] = URL.createObjectURL(new Blob([pt], { type: mime })));
             });
         }
-        var viewToken = 0;
+        var viewToken = 0,
+          viewBack = null;
         function openDoc(d) {
           var v = $("viewer"),
             body = $("v-body"),
@@ -2901,7 +3018,9 @@
           body.appendChild(loading);
           $("v-open").removeAttribute("href");
           $("v-dl").removeAttribute("href");
+          if (!v.classList.contains("open")) viewBack = document.activeElement;
           v.classList.add("open");
+          $("v-close").focus();
           // Pages are decrypted one after another and appear as they are ready.
           files
             .reduce(function (chain, path, i) {
@@ -2936,6 +3055,7 @@
           viewToken++;
           $("viewer").classList.remove("open");
           $("v-body").innerHTML = "";
+          if (viewBack && viewBack.isConnected) viewBack.focus();
         }
         $("v-close").addEventListener("click", closeDoc);
         $("viewer").addEventListener("click", function (e) {
@@ -6454,6 +6574,10 @@
           };
           // ---- state ----
           function pick(k, id) {
+            if (reading) {
+              location.hash = readHash(k === "p" ? "p" : "town", id);
+              return;
+            }
             if (k === "p" && !visible(id)) {
               setFam("all", true);
             }
@@ -6659,6 +6783,7 @@
           });
           var rt;
           new ResizeObserver(function () {
+            if (reading) return;
             clearTimeout(rt);
             rt = setTimeout(function () {
               map.invalidateSize({ animate: false });
@@ -6668,6 +6793,7 @@
             }, 120);
           }).observe(tree);
           new ResizeObserver(function () {
+            if (reading) return;
             map.invalidateSize({ animate: false });
             clearTimeout(map._rt);
             map._rt = setTimeout(function () {
@@ -6692,6 +6818,631 @@
           } catch (e) {}
           if (savedEra) setEra(savedEra);
           if (h === "edit" && shotsReady()) openSetup();
+          startReading();
+          // ---------- The written version (#read), for screen readers ----------
+          // The same data as the tree, the cards, the map places and the gallery, as plain pages of headings, lists and
+          // links. Every page has its own address, #read/<kind>/<id>, so the browser's back button works. Once used, the
+          // device opens it by itself until the regular view is chosen.
+          var reading, readTimer;
+          function readHash(kind, id) {
+            return "#read" + (kind ? "/" + kind : "") + (id ? "/" + encodeURIComponent(id) : "");
+          }
+          function readStore(on) {
+            try {
+              if (on) localStorage.setItem("familyTreeRead.v1", "1");
+              else localStorage.removeItem("familyTreeRead.v1");
+            } catch (e) {}
+          }
+          // Text as it should be heard: written-out dates, ranges and shortened words.
+          function say(s) {
+            var M = "ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר".split(" ");
+            return String(s || "")
+              .replace(/(^|[^\d.\/])(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/g, function (all, a, d, m, y) {
+                return M[m - 1] && d > 0 && d < 32 ? a + +d + " ב" + M[m - 1] + " " + y : all;
+              })
+              .replace(/(^|[^\d.\/])(\d{1,2})\.(\d{4})(?!\d)/g, function (all, a, m, y) {
+                return M[m - 1] ? (a === "-" ? "" : a) + M[m - 1] + " " + y : all;
+              })
+              .replace(/([בלמ])-~\s*/g, "בערך $1-")
+              .replace(/~\s*/g, "בערך ")
+              .replace(/(\d)–(?=\d)/g, "$1 עד ")
+              .replace(/\s+[–·]\s+/g, ", ")
+              .replace(/\(\?\)/g, "(לא ודאי)")
+              .replace(/(^|[\s(])([ובלהמש]*)עמ'/g, "$1$2עמוד")
+              .replace(/(^|[\s(])([ובלהמש]*)מס'/g, "$1$2מספר")
+              .replace(/(^|[\s(])([ובלהמש]*)רח'/g, "$1$2רחוב");
+          }
+          function lifespan(p) {
+            var b = yr(p.birth && p.birth.date),
+              dt = (p.death && p.death.date) || "",
+              d = /^בין/.test(dt) ? "" : yr(dt);
+            if (d && /^לפני/.test(dt)) d = "לפני " + d;
+            return say(b && d ? (/^לפני/.test(d) ? "לידה " + b + ", פטירה " + d : b + " עד " + d) : b ? "לידה " + b : d ? "פטירה " + d : "");
+          }
+          function readLink(text, kind, id) {
+            return el("a", { href: readHash(kind, id), text: say(text) });
+          }
+          function personLink(id) {
+            return readLink(PEOPLE[id].name_he, "p", id);
+          }
+          function personLine(id, more) {
+            return [personLink(id)].concat(
+              [lifespan(PEOPLE[id])]
+                .concat(more || [])
+                .filter(Boolean)
+                .map(function (s) {
+                  return ", " + say(s);
+                }),
+            );
+          }
+          function ul(items, tag) {
+            return el(
+              tag || "ul",
+              {},
+              items.map(function (x) {
+                return el("li", {}, [].concat(x));
+              }),
+            );
+          }
+          function byBirth(a, b) {
+            return (yr((PEOPLE[a].birth || {}).date).replace("~", "") || 9999) - (yr((PEOPLE[b].birth || {}).date).replace("~", "") || 9999);
+          }
+          function linked(id, type, side) {
+            return REL.filter(function (r) {
+              return r.type === type && (side ? r[side] === id : r.from === id || r.to === id);
+            });
+          }
+          function other(r, id) {
+            return r.from === id ? r.to : r.from;
+          }
+          function childrenOf(id) {
+            return linked(id, "parent_child", "from").map(function (r) {
+              return r.to;
+            });
+          }
+          // Descendants (or ancestors) as nested lists; the screen reader announces the depth.
+          function outline(id, up, seen, unproven) {
+            var again = seen[id],
+              item = personLine(id, unproven ? "הקשר עוד לא הוכח" : []);
+            seen[id] = true;
+            if (again) return item.concat(". כבר הופיע למעלה");
+            var next = up
+              ? parentsOf(id)
+              : linked(id, "parent_child", "from").sort(function (a, b) {
+                  return byBirth(a.to, b.to);
+                });
+            if (!up)
+              linked(id, "marriage").forEach(function (r) {
+                var o = other(r, id);
+                seen[o] = seen[o] || "spouse";
+                item.push(". בזוגיות עם ", personLink(o), r.verified ? "" : " (הקשר עוד לא הוכח)");
+              });
+            if (!next.length) return item;
+            return item.concat(
+              up ? ". הורים:" : next.length === 1 ? ". בדור הבא:" : ". " + next.length + " ילדים:",
+              ul(
+                next.map(function (r) {
+                  return outline(other(r, id), up, seen, !r.verified);
+                }),
+              ),
+            );
+          }
+          function readPerson(p) {
+            var out = [],
+              me = p.id;
+            function part(title, nodes) {
+              nodes = nodes.filter(Boolean);
+              if (nodes.length) out.push(el("h2", { text: title }), ...nodes);
+            }
+            function fact(k, x) {
+              var t =
+                x &&
+                [x.date, x.place]
+                  .filter(Boolean)
+                  .map(say)
+                  .join(", ");
+              return t ? el("p", { text: k + ": " + t + "." }) : null;
+            }
+            function kin(title, rows) {
+              if (!rows.length) return [];
+              return [
+                el("h3", { text: title + (rows.length > 1 ? " (" + rows.length + ")" : "") }),
+                ul(
+                  rows.map(function (r) {
+                    return personLine(r.id, (r.more || []).concat(r.verified ? [] : "הקשר עוד לא הוכח"));
+                  }),
+                ),
+              ];
+            }
+            function rows(list, more) {
+              return list
+                .map(function (r) {
+                  return { id: other(r, me), verified: r.verified, more: (more ? more(r) : []).concat(r.note || []) };
+                })
+                .sort(function (a, b) {
+                  return byBirth(a.id, b.id);
+                });
+            }
+            out.push(el("p", { text: "ענף: " + say(BR[p.branch].label) + "." }));
+            if (!p.verified) out.push(el("p", { text: "שימו לב: זה כיוון פתוח, שעוד צריך לבדוק." }));
+            [fact("לידה", p.birth), fact("פטירה", p.death)].forEach(function (x) {
+              if (x) out.push(x);
+            });
+            var alt = p.name_alt || [];
+            if (alt.length)
+              out.push(
+                el("p", { text: "שמות נוספים:" }),
+                el(
+                  "ul",
+                  {},
+                  alt.map(function (s) {
+                    return el("li", Object.assign({ text: s }, /[א-ת]/.test(s) ? {} : { lang: "en", dir: "auto" }));
+                  }),
+                ),
+              );
+            var sib = siblingsOf(me);
+            part("בני משפחה", [
+              ...kin("הורים", rows(linked(me, "parent_child", "to"))),
+              ...kin(
+                "בני זוג",
+                rows(linked(me, "marriage"), function (r) {
+                  var t = [r.date, r.place].filter(Boolean).join(", ");
+                  return t ? ["נישואין: " + t] : [];
+                }),
+              ),
+              ...kin("ילדים", rows(linked(me, "parent_child", "from"))),
+              ...kin("אחים ואחיות", sib.full),
+              ...kin("אחים למחצה", sib.half),
+              ...kin("אחים, ידוע הורה משותף אחד", sib.part),
+              ...kin("קשרים אחרים", rows(linked(me, "possible_relative"), function () {
+                return ["אולי קרוב משפחה"];
+              }).concat(rows(linked(me, "business"), function () {
+                return ["שותפות עסקית"];
+              }))),
+              childrenOf(me).length ? el("p", {}, [readLink("כל הצאצאים של " + p.name_he, "down", me)]) : null,
+              parentsOf(me).length ? el("p", {}, [readLink("כל ההורים והסבים של " + p.name_he, "up", me)]) : null,
+            ]);
+            part("סיפור החיים", [p.bio ? el("p", { text: say(p.bio) }) : null]);
+            if (p.proof)
+              part(p.proof.title, [ul(p.proof.items.map(say), "ol"), p.proof.note ? el("p", { text: say(p.proof.note) }) : null]);
+            var life = LIFE[me] || [];
+            part("מסלול לפי שנים", [
+              life.length
+                ? ul(
+                    life.map(function (e) {
+                      var others = e.who
+                        .filter(function (i) {
+                          return i !== me;
+                        })
+                        .map(function (i) {
+                          return PEOPLE[i].name_he;
+                        });
+                      return (
+                        (e.date ? say(e.date) : "בלי תאריך") +
+                        ": " +
+                        say(e.text.replace("על המפה: מקום הקבורה", "המקום הוא מקום הקבורה")) +
+                        (others.length ? ", עם " + others.join(", ") : "") +
+                        (e.town ? ", " + TOWNS[e.town].name : "") +
+                        "."
+                      );
+                    }),
+                    "ol",
+                  )
+                : null,
+            ]);
+            part("מקומות", [
+              (p.places || []).length
+                ? ul(
+                    p.places.map(function (s) {
+                      var t = townOf(s);
+                      return t ? readLink(s, "town", t.id) : say(s);
+                    }),
+                  )
+                : null,
+            ]);
+            var pics = shotsOf(p);
+            part(
+              "תמונות",
+              pics.length
+                ? [
+                    ul(
+                      pics.map(function (s) {
+                        return shotText(s, pics);
+                      }),
+                    ),
+                  ]
+                : [],
+            );
+            var docs = p.documents || [];
+            part(
+              "מסמכים",
+              docs.length
+                ? [
+                    el("p", { text: "המסמכים הם צילומים, ולכן קורא מסך לא יכול לקרוא את מה שכתוב בהם. מה שנמצא בהם על המשפחה מסוכם בדף הזה." }),
+                    ul(
+                      docs.map(function (x) {
+                        var t = say(docLabel(x));
+                        if ((x.enc || x.pages) && KEY)
+                          return el("button", {
+                            type: "button",
+                            text: "פתיחת הצילום: " + t,
+                            on: function () {
+                              openDoc(x);
+                            },
+                          });
+                        if (/^https:\/\//.test(x.url || ""))
+                          return el("a", { href: x.url, target: "_blank", rel: "noopener", text: t + " (אתר אחר, בחלון חדש)" });
+                        return t;
+                      }),
+                    ),
+                  ]
+                : [],
+            );
+            part("מקורות", (p.sources || []).length ? [ul(p.sources.map(say))] : []);
+            part("מה עוד לבדוק", (p.open_leads || []).length ? [ul(p.open_leads.map(say))] : []);
+            if (out.length === 1) out.push(el("p", { text: "אין כאן פרטים נוספים." }));
+            return out;
+          }
+          // One photo in words: what is known about it and who stands where, from right to left.
+          function shotText(s, list) {
+            var f = s.faces.slice().sort(function (a, b) {
+                return (b.x || 0) - (a.x || 0);
+              }),
+              names = f.map(function (x) {
+                return PEOPLE[x.id] ? PEOPLE[x.id].name_he : x.name || (x.guess ? x.guess.replace(/^(אולי )?/, "אולי ") : "לא ידוע מי");
+              }),
+              nobody = f.every(function (x) {
+                return !PEOPLE[x.id] && !x.name && !x.guess;
+              }),
+              t = [
+                (s.no ? "תמונה " + s.no + ": " : "") + s.title,
+                s.date || s.year ? "תאריך: " + (s.date || s.year) : "",
+                s.place || s.town ? "מקום: " + (s.place || s.town) : "",
+                f.length === 1
+                  ? nobody
+                    ? "אדם אחד, עוד לא ידוע מי"
+                    : names[0] === s.title
+                      ? ""
+                      : "בתמונה: " + names[0]
+                  : nobody
+                    ? f.length + " אנשים, עוד לא ידוע מי הם"
+                    : f.length + " אנשים, מימין לשמאל: " + names.join(", "),
+                (s.note || "").replace(/\.$/, ""),
+              ];
+            return [
+              el("span", { text: say(t.filter(Boolean).join(". ")) + ". " }),
+              el("button", {
+                type: "button",
+                text: "הגדלת התמונה",
+                "aria-label": "הגדלת התמונה: " + say((s.no ? s.no + ", " : "") + s.title),
+                on: function () {
+                  openShot(s, list);
+                },
+              }),
+            ];
+          }
+          function readTown(t) {
+            var out = t.latin ? [el("p", { lang: "en", dir: "auto", text: t.latin })] : [];
+            t.rows.forEach(function (r) {
+              out.push(el("p", { text: (r.years ? say(r.years) + ": " : "") + say(r.desc) }));
+            });
+            if (t.people.length)
+              out.push(
+                el("h2", { text: "אנשים שקשורים למקום (" + t.people.length + ")" }),
+                ul(
+                  t.people
+                    .slice()
+                    .sort(byBirth)
+                    .map(function (i) {
+                      return personLine(i);
+                    }),
+                ),
+              );
+            return out;
+          }
+          // A branch from its earliest known people down. Whoever is not reached that way is listed at the end.
+          function readBranch(b) {
+            var ids = DATA.people
+                .filter(function (p) {
+                  return p.branch === b;
+                })
+                .map(function (p) {
+                  return p.id;
+                })
+                .sort(byBirth),
+              seen = {},
+              roots = ids.filter(function (i) {
+                return (
+                  !parentsOf(i).length &&
+                  childrenOf(i).length &&
+                  !linked(i, "marriage").some(function (r) {
+                    return parentsOf(other(r, i)).length;
+                  })
+                );
+              }),
+              out = [el("p", { text: "בענף " + ids.length + " אנשים, מהדור המוקדם אל המאוחר. כל רשימה פנימית היא הילדים של מי שמעליה." })];
+            roots.forEach(function (i) {
+              if (seen[i]) return;
+              var tree = ul([outline(i, false, seen)]);
+              out.push(el("h2", { text: "הצאצאים של " + say(PEOPLE[i].name_he) }), tree);
+            });
+            var rest = ids.filter(function (i) {
+              return !seen[i];
+            });
+            if (rest.length)
+              out.push(
+                el("h2", { text: "עוד אנשים בענף" }),
+                ul(
+                  rest.map(function (i) {
+                    return personLine(i);
+                  }),
+                ),
+              );
+            return out;
+          }
+          function readHome() {
+            var box = el("input", { id: "tv-q", type: "search", autocomplete: "off" }),
+              count = el("p", { role: "status" }),
+              list = el("ul");
+            box.addEventListener("input", function () {
+              clearTimeout(readTimer);
+              readTimer = setTimeout(function () {
+                query = box.value.trim();
+                var P = query ? DATA.people.filter(hit) : [],
+                  T = query ? Object.values(TOWNS).filter(townHit) : [];
+                query = "";
+                list.innerHTML = "";
+                P.forEach(function (p) {
+                  list.append(el("li", {}, personLine(p.id)));
+                });
+                T.forEach(function (t) {
+                  list.append(el("li", {}, [readLink(t.name, "town", t.id), ", מקום"]));
+                });
+                var n = P.length + T.length;
+                count.textContent = !box.value.trim() ? "" : !n ? "לא נמצא אדם או מקום בשם הזה." : n === 1 ? "נמצאה תוצאה אחת." : "נמצאו " + n + " תוצאות.";
+              }, 400);
+            });
+            box.addEventListener("keydown", function (e) {
+              var a = list.querySelector("a");
+              if (e.key === "Enter" && a) a.focus();
+            });
+            var out = [
+              el("p", {
+                text:
+                  "כאן כתוב כל מה שיש בעץ, בכרטיסים, במפה ובתמונות, בלי שצריך לראות את הציור. יש בעץ " +
+                  DATA.people.length +
+                  " אנשים. לכל אדם יש דף, ובו קישורים להורים, לבני הזוג, לילדים ולאחים. בכל דף אפשר לעבור מחלק לחלק לפי הכותרות.",
+              }),
+              el("h2", { text: "חיפוש" }),
+              el("label", { for: "tv-q", text: "שם של אדם או מקום" }),
+              box,
+              count,
+              list,
+              el("h2", { text: "העץ לפי ענפים" }),
+            ];
+            Object.keys(FAM).forEach(function (f) {
+              out.push(
+                el("h3", { text: FAM[f].label }),
+                ul(
+                  FAM[f].branches.map(function (b) {
+                    return readLink("ענף " + BR[b].label.split(" – ").pop(), "branch", b);
+                  }),
+                ),
+              );
+            });
+            out.push(
+              el("h2", { text: "רשימות" }),
+              ul([
+                readLink("כל האנשים לפי האלף־בית", "people"),
+                readLink("כל המקומות", "places"),
+                readLink("כל התמונות, במילים", "photos"),
+                readLink("מקורות המידע", "sources"),
+              ]),
+            );
+            return out;
+          }
+          function readPeople() {
+            var out = [],
+              last,
+              items;
+            function key(p) {
+              return p.name_he.replace(/^ר' /, "").replace(/^[^א-ת]+/, "");
+            }
+            DATA.people
+              .slice()
+              .sort(function (a, b) {
+                return key(a).localeCompare(key(b), "he") || byBirth(a.id, b.id);
+              })
+              .forEach(function (p) {
+                var c = key(p).charAt(0) || "אחר";
+                if (c !== last) {
+                  out.push(el("h2", { text: c }), (items = el("ul")));
+                  last = c;
+                }
+                items.append(el("li", {}, personLine(p.id)));
+              });
+            return out;
+          }
+          // -> [title, content] of the page in the address
+          function readPage() {
+            var x = location.hash.split("/"),
+              id = decodeURIComponent(x[2] || ""),
+              p = PEOPLE[id];
+            if (p && STACKS[id]) p = null;
+            if (x[1] === "p" && p) return [p.name_he, readPerson(p)];
+            if (x[1] === "down" && p)
+              return ["כל הצאצאים של " + p.name_he, [ul([outline(id, false, {})])]];
+            if (x[1] === "up" && p) return ["כל ההורים והסבים של " + p.name_he, [ul([outline(id, true, {})])]];
+            if (x[1] === "town" && TOWNS[id]) return [TOWNS[id].name, readTown(TOWNS[id])];
+            if (x[1] === "branch" && BR[id]) return ["ענף " + BR[id].label.split(" – ").pop(), readBranch(id)];
+            if (x[1] === "people") return ["כל האנשים", readPeople()];
+            if (x[1] === "places")
+              return [
+                "כל המקומות",
+                [
+                  ul(
+                    Object.values(TOWNS)
+                      .sort(function (a, b) {
+                        return a.name.localeCompare(b.name, "he");
+                      })
+                      .map(function (t) {
+                        var n = t.people.length;
+                        return [readLink(t.name, "town", t.id), n ? ", " + (n === 1 ? "אדם אחד" : n + " אנשים") : ""];
+                      }),
+                  ),
+                ],
+              ];
+            if (x[1] === "photos") {
+              var all = shots();
+              return [
+                "כל התמונות",
+                [
+                  ul(
+                    all.map(function (s) {
+                      return shotText(s, all);
+                    }),
+                  ),
+                ],
+              ];
+            }
+            if (x[1] === "sources")
+              return [
+                "מקורות המידע",
+                [
+                  ul(
+                    (DATA.meta.sources_list || []).map(function (s) {
+                      return [
+                        /^https:\/\//.test(s.url || "")
+                          ? el("a", { href: s.url, target: "_blank", rel: "noopener", text: s.name + " (אתר אחר, בחלון חדש)" })
+                          : s.name,
+                        s.desc ? ": " + say(s.desc) : "",
+                      ];
+                    }),
+                  ),
+                ],
+              ];
+            return ["עץ המשפחה, גרסה כתובה", readHome()];
+          }
+          // Reading aloud, for whoever has no screen reader. The button shows only where a Hebrew voice is installed.
+          function voice() {
+            return (
+              window.speechSynthesis &&
+              speechSynthesis.getVoices().find(function (v) {
+                return /^(he|iw)\b/i.test(v.lang);
+              })
+            );
+          }
+          function hush() {
+            if (window.speechSynthesis) speechSynthesis.cancel();
+            var b = $("tv-say");
+            if (b) b.textContent = "הקראת הדף בקול";
+          }
+          function readAloud() {
+            if (this.dataset.on) {
+              delete this.dataset.on;
+              return hush();
+            }
+            var b = this,
+              parts = [];
+            // Short pieces: some browsers stop in the middle of a long one.
+            $("tv-main")
+              .querySelectorAll("h1, h2, h3, p, li")
+              .forEach(function (n) {
+                var c = n.cloneNode(true);
+                c.querySelectorAll("ul, ol, button").forEach(function (x) {
+                  x.remove();
+                });
+                parts = parts.concat(c.textContent.match(/.+?(?:[.:;](?=\s|$)|$)/g) || []);
+              });
+            hush();
+            b.dataset.on = "1";
+            b.textContent = "עצירת ההקראה";
+            parts.forEach(function (t, i) {
+              var u = new SpeechSynthesisUtterance(t);
+              u.lang = "he-IL";
+              u.voice = voice();
+              if (i === parts.length - 1)
+                u.onend = function () {
+                  delete b.dataset.on;
+                  b.textContent = "הקראת הדף בקול";
+                };
+              speechSynthesis.speak(u);
+            });
+          }
+          function drawReading() {
+            var page = readPage(),
+              T = $("textview"),
+              at = /^#read\/(?:p|down|up)\/(.+)/.exec(location.hash),
+              h1 = el("h1", { tabindex: "-1", text: say(page[0]) }),
+              sayBtn = el("button", { id: "tv-say", type: "button", text: "הקראת הדף בקול", on: readAloud });
+            hush();
+            sayBtn.hidden = !voice();
+            document.title = say(page[0]) + (location.hash.split("/")[1] ? ", עץ המשפחה" : "");
+            T.innerHTML = "";
+            T.append(
+              el("nav", { "aria-label": "ראשי" }, [
+                el("ul", {}, [
+                  el("li", {}, [readLink("דף הבית וחיפוש")]),
+                  el("li", {}, [readLink("כל האנשים", "people")]),
+                  el("li", {}, [readLink("מקומות", "places")]),
+                  el("li", {}, [readLink("תמונות", "photos")]),
+                  el("li", {}, [el("a", { href: "#" + (at ? at[1] : "tree"), text: "לעץ המצויר" })]),
+                ]),
+              ]),
+              el("main", { id: "tv-main" }, [h1, sayBtn, ...page[1]]),
+            );
+            scrollTo(0, 0);
+            h1.focus();
+          }
+          function syncReading() {
+            var on = /^#read(\/|$)/.test(location.hash);
+            if (on) {
+              if (!reading) {
+                var keep = location.hash;
+                stopPlay();
+                if (when) setWhen(null);
+                if (sel) clear();
+                history.replaceState(null, "", keep);
+                reading = true;
+                readStore(true);
+                document.body.classList.add("reading");
+                $("textview").hidden = false;
+              }
+              if ($("viewer").classList.contains("open")) closeDoc();
+              if ($("pv").classList.contains("open")) closeShot();
+              drawReading();
+            } else if (reading) {
+              hush();
+              reading = false;
+              readStore(false);
+              document.body.classList.remove("reading");
+              $("textview").hidden = true;
+              $("textview").innerHTML = "";
+              document.title = DATA.meta.title || document.title;
+              var id = decodeURIComponent(location.hash.slice(1));
+              if (PEOPLE[id] && !STACKS[id]) pick("p", id);
+              else clear();
+              $("toread").focus();
+            }
+          }
+          function startReading() {
+            var saved = null;
+            try {
+              saved = localStorage.getItem("familyTreeRead.v1");
+            } catch (e) {}
+            if (saved && !location.hash) location.hash = "read";
+            else syncReading();
+            addEventListener("hashchange", syncReading);
+            if (window.speechSynthesis && speechSynthesis.addEventListener)
+              speechSynthesis.addEventListener("voiceschanged", function () {
+                if ($("tv-say")) $("tv-say").hidden = !voice();
+              });
+            // From the regular view: straight to the page of the person whose card is open.
+            $("toread").addEventListener("click", function () {
+              if (sel) this.href = readHash(sel.k === "p" ? "p" : "town", sel.id);
+              else this.href = "#read";
+            });
+          }
           // Portraits are decrypted after the tree is already on screen.
           Promise.all(
             DATA.people.map(function (p) {
@@ -6731,8 +7482,9 @@
           // A link like #pw=SECRET opens directly and remembers the device.
           var presetPw = null;
           if (/^#pw=/.test(location.hash)) {
-            presetPw = decodeURIComponent(location.hash.slice(4));
-            history.replaceState(null, "", location.pathname + location.search);
+            var toRead = /&read$/.test(location.hash);
+            presetPw = decodeURIComponent(location.hash.slice(4).replace(/&read$/, ""));
+            history.replaceState(null, "", location.pathname + location.search + (toRead ? "#read" : ""));
           }
           fetch(ENC_URL, { cache: "no-cache" })
             .then(function (r) {
