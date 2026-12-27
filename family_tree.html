@@ -2319,7 +2319,8 @@
       }
       @media (max-width: 760px) {
         #find {
-          flex: 1 0 calc(100% - 104px);
+          flex: 1 0 calc(100% - 200px);
+          min-width: 0;
           width: auto;
         }
         #galbtn {
@@ -2414,6 +2415,110 @@
         }
       }
 
+      /* ---- the accessibility button and its choices (kept on <html>, remembered on this device) ---- */
+      #a11y {
+        position: relative;
+        z-index: 1500;
+      }
+      #a11y-btn {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--ink);
+        color: #fff;
+      }
+      #a11y-box {
+        position: absolute;
+        top: 52px;
+        inset-inline-end: 0;
+        width: 290px;
+        max-width: calc(100vw - 32px);
+        padding: 16px;
+        background: #fff;
+        border: 2px solid var(--ink);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(22, 25, 29, 0.18);
+        font-size: 17px;
+      }
+      #a11y-box[hidden] {
+        display: none;
+      }
+      #a11y-box h2 {
+        margin: 0 0 8px;
+        font-size: 18px;
+      }
+      #a11y-box label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      #a11y-box input {
+        width: 22px;
+        height: 22px;
+        accent-color: var(--ink);
+      }
+      #a11y-box .go {
+        display: block;
+        margin: 8px 0;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: var(--ink);
+        color: #fff;
+        text-align: center;
+        text-decoration: none;
+      }
+      #a11y-box button {
+        min-height: 44px;
+        margin-inline-end: 20px;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      html[data-pref-text] :is(header > :not(#a11y), #info, #credits, #a11y-box, #tip, #pv-side, #g-body) {
+        zoom: 1.25;
+      }
+      html[data-pref-text] #textview {
+        font-size: 1.65rem;
+      }
+      html[data-pref-contrast] {
+        --ink: #000;
+        --soft: #000;
+        --hair: #767676;
+        --line: #333;
+        --lead: #6b3d00;
+      }
+      html[data-pref-contrast] .focus .n:not(.kin) {
+        opacity: 0.75;
+      }
+      html[data-pref-links] :is(a, .lk, .doc, #fam button, #galbtn, #logout, .ih button):not(#toread, .go) {
+        text-decoration: underline;
+        text-decoration-color: currentColor;
+        text-underline-offset: 4px;
+      }
+      html[data-pref-motion] *,
+      html[data-pref-motion] *::before,
+      html[data-pref-motion] *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      @media (max-width: 760px) {
+        #a11y {
+          order: -1;
+        }
+        header {
+          gap: 0 12px;
+        }
+        #a11y-box {
+          position: fixed;
+          top: 64px;
+          inset-inline: 16px;
+          width: auto;
+          max-width: none;
+        }
+      }
       /* ---- the written version, for screen readers ---- */
       #toread {
         position: fixed;
@@ -2562,6 +2667,23 @@
         <div id="hits"></div>
       </div>
       <button id="galbtn" hidden>תמונות</button>
+      <div id="a11y">
+        <button id="a11y-btn" type="button" aria-label="נגישות" title="נגישות" aria-expanded="false" aria-controls="a11y-box">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <circle cx="12" cy="4.5" r="2.3" />
+            <path d="M4 8.5h16v2.2h-6.2v3.1l2.2 6.7-2.1.7-2-6-2 6-2.1-.7 2.2-6.7v-3.1H4z" />
+          </svg>
+        </button>
+        <div id="a11y-box" role="group" aria-labelledby="a11y-title" hidden>
+          <h2 id="a11y-title">נגישות</h2>
+          <a class="go" href="#read">גרסה כתובה לקורא מסך</a>
+          <label><input type="checkbox" value="text" /> טקסט גדול יותר</label>
+          <label><input type="checkbox" value="contrast" /> ניגודיות גבוהה</label>
+          <label><input type="checkbox" value="links" /> קו תחתון לקישורים</label>
+          <label><input type="checkbox" value="motion" /> עצירת תנועה</label>
+          <button id="a11y-reset" type="button">איפוס</button><button id="a11y-close" type="button">סגירה</button>
+        </div>
+      </div>
       <button id="logout" hidden title="שכח את הסיסמה במכשיר הזה">יציאה</button>
     </header>
     <main id="tree" aria-label="עץ">
@@ -3066,6 +3188,54 @@
             e.stopImmediatePropagation();
             closeDoc();
           }
+        });
+
+        // ---------- The accessibility button ----------
+        var PREF_STORE = "familyTreeDisplay.v1",
+          prefBoxes = Array.from($("a11y-box").querySelectorAll("input"));
+        function openA11y(on) {
+          $("a11y-box").hidden = !on;
+          $("a11y-btn").setAttribute("aria-expanded", on);
+        }
+        function setPrefs(p) {
+          prefBoxes.forEach(function (b) {
+            b.checked = !!p[b.value];
+            document.documentElement.toggleAttribute("data-pref-" + b.value, b.checked);
+          });
+        }
+        function savePrefs() {
+          var p = {};
+          prefBoxes.forEach(function (b) {
+            if (b.checked) p[b.value] = true;
+          });
+          setPrefs(p);
+          try {
+            localStorage.setItem(PREF_STORE, JSON.stringify(p));
+          } catch (e) {}
+        }
+        try {
+          setPrefs(JSON.parse(localStorage.getItem(PREF_STORE)) || {});
+        } catch (e) {}
+        $("a11y-box").addEventListener("change", savePrefs);
+        $("a11y-btn").addEventListener("click", function () {
+          openA11y($("a11y-box").hidden);
+        });
+        $("a11y-reset").addEventListener("click", function () {
+          setPrefs({});
+          savePrefs();
+        });
+        $("a11y-close").addEventListener("click", function () {
+          openA11y(false);
+          $("a11y-btn").focus();
+        });
+        document.addEventListener("pointerdown", function (e) {
+          if (!e.target.closest("#a11y")) openA11y(false);
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key !== "Escape" || $("a11y-box").hidden) return;
+          e.stopImmediatePropagation();
+          openA11y(false);
+          $("a11y-btn").focus();
         });
 
         // ---------- The page: tree, map and details, all driven by one selection ----------
@@ -7438,9 +7608,11 @@
                 if ($("tv-say")) $("tv-say").hidden = !voice();
               });
             // From the regular view: straight to the page of the person whose card is open.
-            $("toread").addEventListener("click", function () {
-              if (sel) this.href = readHash(sel.k === "p" ? "p" : "town", sel.id);
-              else this.href = "#read";
+            [$("toread"), $("a11y-box").querySelector(".go")].forEach(function (a) {
+              a.addEventListener("click", function () {
+                openA11y(false);
+                a.href = sel ? readHash(sel.k === "p" ? "p" : "town", sel.id) : "#read";
+              });
             });
           }
           // Portraits are decrypted after the tree is already on screen.
