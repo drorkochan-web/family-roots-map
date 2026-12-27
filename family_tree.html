@@ -2413,6 +2413,100 @@
           padding: 10px 16px 24px;
         }
       }
+      #fam {
+        flex: none;
+      }
+      h1 {
+        white-space: nowrap;
+      }
+      .edge.gap {
+        stroke: #fff;
+        stroke-width: 4;
+      }
+      @media (min-width: 761px) {
+        #find {
+          flex: 0 1 330px;
+          min-width: 210px;
+        }
+      }
+      #fam button {
+        white-space: nowrap;
+      }
+      #famsel {
+        display: none;
+        font: inherit;
+        color: inherit;
+        height: 44px;
+        border: 1px solid #c6cbd2;
+        border-radius: 8px;
+        background: #fff;
+        padding: 0 10px;
+      }
+      #fam.list {
+        align-items: center;
+      }
+      #fam.list #famsel {
+        display: block;
+      }
+      #fam.list button:not([data-f="all"]) {
+        display: none;
+      }
+      @media (max-width: 760px) {
+        #fam {
+          flex: 0 0 100%;
+          min-width: 0;
+          margin: 0;
+          padding: 0;
+        }
+        #fam.list {
+          padding: 6px 0;
+        }
+        #famsel {
+          flex: 1;
+        }
+      }
+      .hops {
+        position: absolute;
+        bottom: -15px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 3px;
+        z-index: 2;
+      }
+      .hops i {
+        font-style: normal;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 18px;
+        padding: 0 7px;
+        border-radius: 10px;
+        background: #fff;
+        border: 1.5px solid var(--c);
+        color: color-mix(in srgb, var(--c) 58%, #000);
+        white-space: nowrap;
+      }
+      .hops i:hover {
+        background: color-mix(in srgb, var(--c) 58%, #000);
+        color: #fff;
+      }
+      /* a chosen card in a light colour is darkened more, so its white text stays readable */
+      .n.pale.sel {
+        background: color-mix(in srgb, var(--c) 55%, #000);
+        border-color: color-mix(in srgb, var(--c) 55%, #000);
+      }
+      /* the map of families: a family card is a tree card two people wide, half in the colour of each branch */
+      .n.famc {
+        border-top-color: transparent;
+        background:
+          linear-gradient(to right, color-mix(in srgb, var(--c) 75%, #fff) 50%, color-mix(in srgb, var(--c2) 75%, #fff) 50%) border-box top / 100% 4px no-repeat,
+          linear-gradient(to right, color-mix(in srgb, var(--c) 9%, #fff) 50%, color-mix(in srgb, var(--c2) 9%, #fff) 50%) border-box;
+      }
+      .n.famc:hover {
+        background:
+          linear-gradient(to right, color-mix(in srgb, var(--c) 75%, #fff) 50%, color-mix(in srgb, var(--c2) 75%, #fff) 50%) border-box top / 100% 4px no-repeat,
+          linear-gradient(to right, color-mix(in srgb, var(--c) 17%, #fff) 50%, color-mix(in srgb, var(--c2) 17%, #fff) 50%) border-box;
+      }
     </style>
   </head>
   <body>
@@ -2441,7 +2535,7 @@
 
     <header>
       <h1>עץ משפחה</h1>
-      <div id="fam"></div>
+      <div id="fam"><select id="famsel" aria-label="בחירת משפחה"></select></div>
       <div id="find">
         <input id="q" type="search" placeholder="חיפוש אדם או מקום" aria-label="חיפוש אדם או מקום" autocomplete="off" />
         <div id="hits"></div>
@@ -3707,9 +3801,48 @@
             edgesSvg = $("edges"),
             tree = $("tree"),
             view = { x: 0, y: 0, k: 1 };
+          // Every family view holds its own people, their descendants, and the spouses of both. BLOOD leaves the spouses out.
+          var IN = {},
+            BLOOD = {};
+          Object.keys(FAM).forEach(function (f) {
+            var s = {},
+              m;
+            function down(i) {
+              if (s[i]) return;
+              s[i] = true;
+              REL.forEach(function (r) {
+                if (r.type === "parent_child" && r.from === i) down(r.to);
+              });
+            }
+            DATA.people.forEach(function (p) {
+              if (FAM[f].branches.indexOf(p.branch) >= 0) down(p.id);
+            });
+            m = Object.assign({}, s);
+            REL.forEach(function (r) {
+              if (r.type === "marriage" && s[r.from]) m[r.to] = true;
+              if (r.type === "marriage" && s[r.to]) m[r.from] = true;
+            });
+            BLOOD[f] = s;
+            IN[f] = m;
+          });
+          function homeOf(id) {
+            return Object.keys(FAM).find(function (f) {
+              return FAM[f].branches.indexOf(PEOPLE[id].branch) >= 0;
+            });
+          }
+          function short(f) {
+            return FAM[f].label.replace("משפחת ", "");
+          }
+          function brName(b) {
+            return BR[b].label.split(" – ")[1] || BR[b].label;
+          }
           function visible(id) {
-            var p = PEOPLE[id];
-            return p && active[p.branch];
+            if (STACKS[id]) id = STACKS[id].kids[0];
+            return PEOPLE[id] && (fam === "all" || !!IN[fam][id]);
+          }
+          // the branch filter, for a person: someone from another family stays on while nothing is filtered
+          function personOn(id) {
+            return visible(id) && (!Object.keys(only).length || !!only[PEOPLE[id].branch]);
           }
           // Big families: children with no spouse, child or other link of their own are folded behind a small "+N"
           // button under their parents, which opens and closes on click.
@@ -4020,7 +4153,7 @@
               return (
                 inYear(e, y) &&
                 e.who.some(function (i) {
-                  return visible(i) && branchOn(PEOPLE[i].branch);
+                  return personOn(i);
                 })
               );
             });
@@ -4082,42 +4215,201 @@
           // Families that share no relationship are laid out on their own and placed side by side, so their
           // people and lines never mix. The first family is on the right.
           function computeLayout() {
-            var ids = Object.keys(PEOPLE).filter(function (id) {
+            if (fam === "all") return familiesLayout();
+            return layoutOf(
+              Object.keys(PEOPLE).filter(function (id) {
                 return visible(id) && !STACK_OF[id];
               }),
-              parts = Object.keys(FAM)
-                .map(function (f) {
-                  return ids.filter(function (id) {
-                    return FAM[f].branches.indexOf(PEOPLE[id].branch) >= 0;
+            );
+          }
+          // The map of families, in the same shape as a tree: a wide card for each family, and under them the couples
+          // that join two families. Card ids of families start with "fam:"; EDGE ids only widen the frame.
+          function familiesLayout() {
+            if (familiesLayout.done) return familiesLayout.done;
+            var W = 2 * NODE_W + COUPLE_GAP,
+              fs = Object.keys(FAM),
+              couples = REL.filter(function (r) {
+                return r.type === "marriage" && homeOf(r.from) !== homeOf(r.to);
+              }).map(function (r) {
+                return { id: "c:" + r.id, p: [r.from, r.to], r: r };
+              }),
+              best = null;
+            // where someone comes from: the couple of their parents when it is on this map too, otherwise their family
+            couples.forEach(function (c) {
+              c.src = c.p.map(function (id) {
+                var up = couples.find(function (u) {
+                  return parentsOf(id).some(function (r) {
+                    return u.p.indexOf(r.from) >= 0;
                   });
+                });
+                return up ? up.id : "fam:" + homeOf(id);
+              });
+            });
+            // all the families stand in one row at the top, and the couples below them by generation
+            var STEP = 28,
+              APART = 9 * STEP,
+              ROW = NODE_H + 64,
+              nodes = fs
+                .map(function (f) {
+                  return { id: "fam:" + f, row: 0 };
                 })
-                .filter(function (l) {
-                  return l.length;
+                .concat(couples),
+              at = {};
+            nodes.forEach(function (n) {
+              at[n.id] = n;
+            });
+            function rowOf(n) {
+              if (n.row === undefined) {
+                n.row = 1;
+                n.src.forEach(function (s) {
+                  n.row = Math.max(n.row, rowOf(at[s]) + 1);
+                });
+              }
+              return n.row;
+            }
+            nodes.forEach(rowOf);
+            function kidX(c, i) {
+              return c.x + (((i === 0) === at[c.src[0]].x >= at[c.src[1]].x ? 1 : -1) * (NODE_W + COUPLE_GAP)) / 2;
+            }
+            // what is bad in a drawing: cards on each other, a line behind a card, lines that cross, long lines, width
+            function cost() {
+              var v = 0,
+                lo = Infinity,
+                hi = -Infinity,
+                bars = {},
+                list;
+              nodes.forEach(function (n, i) {
+                lo = Math.min(lo, n.x);
+                hi = Math.max(hi, n.x);
+                for (var j = 0; j < i; j++) {
+                  var d = APART - Math.abs(n.x - nodes[j].x);
+                  if (nodes[j].row === n.row && d > 0) v += 3000 + 20 * d;
+                }
+              });
+              couples.forEach(function (c) {
+                c.src.forEach(function (s, i) {
+                  var x = kidX(c, i),
+                    from = at[s],
+                    k = s + "@" + c.row,
+                    g = bars[k] || (bars[k] = { s: from, row: c.row, lo: from.x, hi: from.x, kids: [] });
+                  v += Math.abs(x - from.x);
+                  g.lo = Math.min(g.lo, x);
+                  g.hi = Math.max(g.hi, x);
+                  g.kids.push(x);
+                });
+              });
+              list = Object.keys(bars).map(function (k) {
+                return bars[k];
+              });
+              list.forEach(function (g) {
+                couples.forEach(function (c) {
+                  if (c.row > g.s.row && c.row < g.row && Math.abs(c.x - g.s.x) < W / 2 + 12) v += 3000;
+                });
+                list.forEach(function (h) {
+                  if (g.s === h.s || g.s.row >= h.row || g.row < h.row) return;
+                  if (g.row === h.row ? g.lo < h.hi + 9 && h.lo < g.hi + 9 : g.s.x > h.lo - 9 && g.s.x < h.hi + 9) v += 400;
+                  if (
+                    h.kids.concat(h.s.x).some(function (x) {
+                      return Math.abs(x - g.s.x) < 12;
+                    })
+                  )
+                    v += 3000;
+                });
+              });
+              return v + (hi - lo) / 2;
+            }
+            // many small moves from a few starting orders, always the same ones, so the map looks the same on every visit
+            for (var t = 0; t < 8; t++) {
+              var rand = rng(t * 7919 + 17),
+                count = {};
+              shuffled(nodes, rand).forEach(function (n) {
+                count[n.row] = (count[n.row] || 0) + 1;
+                n.x = count[n.row] * APART;
+              });
+              var now = cost(),
+                N = 700 * nodes.length;
+              for (var k = 0; k < N; k++) {
+                var heat = 500 * Math.pow(0.004, k / N),
+                  old = nodes.map(function (n) {
+                    return n.x;
+                  }),
+                  n = nodes[Math.floor(rand() * nodes.length)],
+                  how = rand(),
+                  by = (rand() < 0.5 ? -1 : 1) * STEP * (1 + Math.floor(rand() * (rand() < 0.3 ? 20 : 3)));
+                if (how < 0.5) n.x += by;
+                else if (how < 0.75) {
+                  var m = nodes[Math.floor(rand() * nodes.length)],
+                    x = m.x;
+                  if (m.row !== n.row) continue;
+                  m.x = n.x;
+                  n.x = x;
+                } else {
+                  var edge = n.x;
+                  nodes.forEach(function (q) {
+                    if (q.x >= edge) q.x += by;
+                  });
+                }
+                var next = cost();
+                if (next <= now || rand() < Math.exp((now - next) / heat)) now = next;
+                else
+                  nodes.forEach(function (q, i) {
+                    q.x = old[i];
+                  });
+              }
+              if (!best || now < best.score - 1e-6)
+                best = {
+                  score: now,
+                  x: nodes.map(function (n) {
+                    return n.x;
+                  }),
+                };
+            }
+            // the first family stays on the right
+            var lo = Math.min.apply(null, best.x),
+              hi = Math.max.apply(null, best.x),
+              flip = best.x[0] < (lo + hi) / 2,
+              o = { pos: {}, width: 0, height: 0, units: {}, childEdges: [], sideLinks: [], extraMarriages: [], score: best.score };
+            nodes.forEach(function (n, i) {
+              n.x = W / 2 + (flip ? hi - best.x[i] : best.x[i] - lo);
+              n.y = NODE_H / 2 + n.row * ROW;
+            });
+            fs.forEach(function (f) {
+              var q = at["fam:" + f];
+              o.pos["fam:" + f] = { x: q.x, y: q.y };
+              o.pos["edge:r" + f] = { x: q.x + (W - NODE_W) / 2, y: q.y };
+              o.pos["edge:l" + f] = { x: q.x - (W - NODE_W) / 2, y: q.y };
+            });
+            couples.forEach(function (c) {
+              c.p.forEach(function (id, i) {
+                o.pos[id] = { x: kidX(c, i), y: c.y };
+                o.childEdges.push(/^c:/.test(c.src[i]) ? { pair: at[c.src[i]].p, child: id, verified: true } : { parent: c.src[i], child: id, verified: true });
+              });
+              o.units[c.r.id] = { members: c.p, rels: [c.r] };
+            });
+            return (familiesLayout.done = o);
+          }
+          function familyCard(f, at) {
+            var own = DATA.people.filter(function (p) {
+                return homeOf(p.id) === f;
+              }),
+              first = Math.min.apply(
+                null,
+                own.map(function (p) {
+                  return +((/1[5-9]\d\d/.exec((p.birth && p.birth.date) || "") || [])[0] || 9999);
                 }),
-              partOf = {};
-            parts.forEach(function (l, i) {
-              l.forEach(function (id) {
-                partOf[id] = i;
-              });
-            });
-            var linked = REL.some(function (r) {
-              return partOf[r.from] !== undefined && partOf[r.to] !== undefined && partOf[r.from] !== partOf[r.to];
-            });
-            if (parts.length < 2 || linked) return layoutOf(ids);
-            var all = { pos: {}, width: 0, height: 0, units: {}, childEdges: [], sideLinks: [], extraMarriages: [] };
-            parts.reverse().forEach(function (l) {
-              var o = layoutOf(l);
-              Object.keys(o.pos).forEach(function (id) {
-                all.pos[id] = { x: o.pos[id].x + all.width, y: o.pos[id].y };
-              });
-              all.width += o.width;
-              all.height = Math.max(all.height, o.height);
-              Object.assign(all.units, o.units);
-              ["childEdges", "sideLinks", "extraMarriages"].forEach(function (k) {
-                all[k] = all[k].concat(o[k]);
-              });
-            });
-            return all;
+              ),
+              bs = FAM[f].branches,
+              W = 2 * NODE_W + COUPLE_GAP;
+            return el(
+              "div",
+              {
+                class: "n famc",
+                "data-id": "fam:" + f,
+                style:
+                  "--c:" + col(bs[0]) + ";--c2:" + col(bs[1] || bs[0]) + ";left:" + (at.x - W / 2) + "px;top:" + (at.y - NODE_H / 2) + "px;width:" + W + "px",
+              },
+              [el("b", { text: FAM[f].label }), el("small", { text: (own.length === 1 ? "אדם אחד" : own.length + " אנשים") + (first < 9999 ? ", משנת " + first : "") })],
+            );
           }
           function layoutOf(ids) {
             var inside = {};
@@ -4496,7 +4788,7 @@
             return (
               t.branches.some(branchOn) ||
               t.people.some(function (i) {
-                return PEOPLE[i] && branchOn(PEOPLE[i].branch);
+                return PEOPLE[i] && personOn(i);
               })
             );
           }
@@ -4652,6 +4944,24 @@
                   var t = townOf(s);
                   return t ? tlk(t.id, s) : el("bdi", { text: s });
                 }),
+              ),
+            );
+            row(
+              "עוד עצים",
+              joinN(
+                Object.keys(FAM)
+                  .filter(function (f) {
+                    return f !== fam && IN[f][p.id];
+                  })
+                  .map(function (f) {
+                    return el("button", {
+                      class: "lk",
+                      text: FAM[f].label,
+                      on: function () {
+                        hop(f, p.id);
+                      },
+                    });
+                  }),
               ),
             );
             if (dl.children.length) b.append(dl);
@@ -4910,7 +5220,7 @@
                 }
                 if (l === LANES) l = LANES - 1;
                 (ends[l] = ends[l] || []).push([g.lo, g.hi]);
-                var my = g.ty - LANE0 - l * LANE_STEP,
+                var my = (g.my = g.ty - LANE0 - l * LANE_STEP),
                   cls = "edge" + (g.verified ? "" : " unverified");
                 path(
                   "M" +
@@ -4947,6 +5257,27 @@
                 });
               });
             });
+
+            // on the map of families a line that passes over another one leaves a small gap in it, so that they don't read as joined
+            if (fam === "all") {
+              var gs = Object.keys(groups).map(function (k) {
+                return groups[k];
+              });
+              gs.forEach(function (g) {
+                var ups = [[g.sx, g.sy, g.my]].concat(
+                  g.kids.map(function (x) {
+                    return [x, g.my, g.ty];
+                  }),
+                );
+                gs.forEach(function (h) {
+                  ups.forEach(function (u) {
+                    if (h === g || u[0] <= h.lo || u[0] >= h.hi || h.my <= u[1] || h.my >= u[2]) return;
+                    path("M" + (u[0] - 6) + "," + h.my + " L" + (u[0] + 6) + "," + h.my, "edge gap");
+                    path("M" + u[0] + "," + (h.my - 3) + " L" + u[0] + "," + (h.my + 3), "edge");
+                  });
+                });
+              });
+            }
 
             // marriages: horizontal line between spouses with a dot
             function marriageLine(r, a, b) {
@@ -5030,6 +5361,8 @@
               return v;
             }
             Object.keys(P).forEach(function (id) {
+              if (/^edge:/.test(id)) return;
+              if (/^fam:/.test(id)) return stage.append(familyCard(id.slice(4), P[id]));
               var p = PEOPLE[id],
                 st = STACKS[id];
               if (st) {
@@ -5057,7 +5390,7 @@
                 el(
                   "div",
                   {
-                    class: "n" + (p.verified ? "" : " u") + (PHOTO[id] ? " pic" : ""),
+                    class: "n" + (p.verified ? "" : " u") + (pale(p.branch) ? " pale" : "") + (PHOTO[id] ? " pic" : ""),
                     "data-id": id,
                     style: "--c:" + col(p.branch) + ";left:" + (P[id].x - NODE_W / 2) + "px;top:" + (P[id].y - NODE_H / 2) + "px",
                   },
@@ -5065,10 +5398,56 @@
                     PHOTO[id] ? el("img", { src: PHOTO[id], alt: "" }) : null,
                     el("b", { text: p.name_he.replace(/\s*\((לבית|אביו).*$/, "") }),
                     el("small", {}, [y]),
+                    hops(id),
                   ],
                 ),
               );
             });
+          }
+          function pale(b) {
+            var n = parseInt(col(b).slice(1), 16);
+            return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) > 150;
+          }
+          function hops(id) {
+            var l = Object.keys(FAM).filter(function (f) {
+              // only where the way across starts: not again on the children, when a parent in this tree already has it
+              // nor on someone who only married in, when the spouse in this tree is the one who comes from there
+              var ps = parentsOf(id);
+              return (
+                f !== fam &&
+                BLOOD[f][id] &&
+                !ps.some(function (r) {
+                  return visible(r.from) && BLOOD[f][r.from];
+                }) &&
+                (ps.length ||
+                  !REL.some(function (r) {
+                    var o = r.from === id ? r.to : r.to === id ? r.from : null;
+                    return o && r.type === "marriage" && visible(o) && BLOOD[f][o] && parentsOf(o).length;
+                  }))
+              );
+            });
+            return l.length && fam !== "all"
+              ? el(
+                  "span",
+                  { class: "hops" },
+                  l.map(function (f) {
+                    return el("i", {
+                      "data-f": f,
+                      style: "--c:" + BR[FAM[f].branches[0]].color,
+                      title: "לעץ של " + FAM[f].label,
+                      text: short(f),
+                    });
+                  }),
+                )
+              : null;
+          }
+          function hop(f, id) {
+            hideTip();
+            setFam(f, true);
+            try {
+              localStorage.setItem("familyTreeFamily.v1", f);
+            } catch (e) {}
+            pick("p", id);
           }
           function mark() {
             edgesSvg.querySelectorAll(".hot").forEach(function (n) {
@@ -5103,9 +5482,14 @@
             } else if (Object.keys(only).length) {
               on = {};
               DATA.people.forEach(function (p) {
-                if (branchOn(p.branch)) on[p.id] = 1;
+                if (personOn(p.id)) on[p.id] = 1;
               });
             }
+            // on the map of families, a family stays lit when one of its people is
+            if (on && fam === "all")
+              Object.keys(on).forEach(function (i) {
+                if (PEOPLE[i] && !STACKS[i]) on["fam:" + homeOf(i)] = 1;
+              });
             if (on)
               Object.keys(STACKS).forEach(function (k) {
                 var n = STACKS[k].kids.filter(function (i) {
@@ -5187,8 +5571,9 @@
           function fitAll() {
             var ids = Object.keys(layout.pos),
               phone = innerWidth <= 760;
+            if (fam === "all") return fitIds(ids, 1.1, phone ? 0.5 : 0);
             fitIds(ids, 1.1, phone ? 0.62 : 0);
-            if (phone) {
+            if (phone && ids.length) {
               var q = ids
                 .map(function (i) {
                   return layout.pos[i];
@@ -5202,7 +5587,7 @@
           }
           function focusTree() {
             if (!layout) return;
-            if (sel && sel.k === "p") {
+            if (sel && sel.k === "p" && layout.pos[sel.id]) {
               var c = layout.pos[sel.id],
                 X = c.x * view.k + view.x,
                 Y = c.y * view.k + view.y;
@@ -5263,7 +5648,7 @@
             var v = Object.values(pts);
             if (v.length === 1) {
               var n = e.target.closest(".n");
-              dr = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, id: n && n.dataset.id };
+              dr = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, id: n && n.dataset.id, f: (e.target.closest(".hops i") || { dataset: {} }).dataset.f };
             } else {
               pin = { d: Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), k: view.k };
               dr.m = 1;
@@ -5308,7 +5693,7 @@
           }
           tree.addEventListener("pointerover", function (e) {
             var n = e.pointerType === "mouse" && !dr && e.target.closest(".n");
-            if (!n) return hideTip();
+            if (!n || /^fam:/.test(n.dataset.id)) return hideTip();
             if (n.classList.contains("sel")) return hideTip();
             var p = PEOPLE[n.dataset.id],
               d = p.documents || [];
@@ -5358,7 +5743,7 @@
             if (Object.keys(pts).length) return;
             pin = null;
             tree.classList.remove("drag");
-            tap = dr && !dr.m && e.type === "pointerup" ? { id: dr.id } : null;
+            tap = dr && !dr.m && e.type === "pointerup" ? { id: dr.id, f: dr.f } : null;
             dr = null;
           }
           var tap = null;
@@ -5366,7 +5751,9 @@
             if (e.target.closest(".tools") || !tap) return;
             var t = tap;
             tap = null;
-            if (STACKS[t.id]) toggleStack(t.id);
+            if (t.f) hop(t.f, t.id);
+            else if (/^fam:/.test(t.id)) setFam(t.id.slice(4));
+            else if (STACKS[t.id]) toggleStack(t.id);
             else if (t.id) pick("p", t.id);
             else if (sel) clear();
           });
@@ -5521,7 +5908,7 @@
                       clear();
                     },
                   },
-                  [el("i"), BR[b].label.split(" – ")[1]],
+                  [el("i"), brName(b)],
                 ),
               );
             });
@@ -5766,7 +6153,7 @@
               ? LIFE[sel.id]
               : EVENTS.filter(function (e) {
                   return e.who.some(function (i) {
-                    return visible(i) && branchOn(PEOPLE[i].branch);
+                    return personOn(i);
                   });
                 })
             ).forEach(function (e) {
@@ -6418,7 +6805,7 @@
                       .filter(inWar),
                   )
                 : l;
-            if (sel && !on.length) return drawPins();
+            if (!l.length || (sel && !on.length)) return drawPins();
             var small = map.getSize().y < 230,
               narrow = map.getSize().x < 640,
               top = $("mbar").offsetHeight + (small ? 16 : 34);
@@ -6435,6 +6822,7 @@
           }
           map.on("zoomend moveend", drawPins);
           $("mfit").onclick = function () {
+            if (!Object.values(TOWNS).some(townShown)) return;
             map.fitBounds(
               L.latLngBounds(
                 Object.values(TOWNS)
@@ -6454,9 +6842,7 @@
           };
           // ---- state ----
           function pick(k, id) {
-            if (k === "p" && !visible(id)) {
-              setFam("all", true);
-            }
+            if (k === "p" && (fam === "all" || !visible(id))) setFam(homeOf(id), true);
             if (k === "p" && drawnId(id) !== id) {
               STACKS[STACK_OF[id]].open = true;
               drawTree();
@@ -6499,12 +6885,13 @@
             document.querySelectorAll("#fam button").forEach(function (b) {
               b.setAttribute("aria-pressed", b.dataset.f === f);
             });
+            $("famsel").value = f === "all" ? "" : f;
             only = {};
             drawOnly(l);
             var K = $("key");
             K.innerHTML = "";
             l.forEach(function (b) {
-              K.append(el("span", { style: "--c:" + BR[b].color }, [el("i"), BR[b].label.split(" – ")[1]]));
+              K.append(el("span", { style: "--c:" + BR[b].color }, [el("i"), brName(b)]));
             });
             K.append(el("span", { class: "lead" }, [el("i"), "לבדיקה"]));
             drawTree();
@@ -6522,13 +6909,29 @@
               $("fam").append(
                 el("button", {
                   "data-f": f,
-                  text: f === "all" ? "כולם" : FAM[f].label,
+                  text: f === "all" ? "מפת המשפחות" : FAM[f].label,
                   on: function () {
                     setFam(f);
                   },
                 }),
               );
             });
+          $("famsel").append(el("option", { value: "", text: "בחירת משפחה", disabled: "", hidden: "" }));
+          Object.keys(FAM).forEach(function (f) {
+            $("famsel").append(el("option", { value: f, text: FAM[f].label }));
+          });
+          $("famsel").addEventListener("change", function () {
+            setFam(this.value);
+          });
+          // tabs while there is room for all of them, otherwise a list to choose from
+          function fitTabs() {
+            var F = $("fam"),
+              H = F.parentNode;
+            F.classList.remove("list");
+            F.classList.toggle("list", F.scrollWidth > F.clientWidth + 1 || H.scrollWidth > H.clientWidth + 1);
+          }
+          new ResizeObserver(fitTabs).observe($("fam").parentNode);
+          document.fonts.ready.then(fitTabs);
           $("q").addEventListener("input", function () {
             var H = $("hits");
             query = this.value.trim();
