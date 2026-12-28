@@ -4182,7 +4182,7 @@
           // Big families are folded behind a small button under the parents, which opens and closes on click: children
           // with no spouse, child or other link of their own, and, under a couple of the direct line, also children who
           // are not on that line, together with their spouses and descendants. The direct line is everyone above the
-          // couples that join two families. A child with a photo, or with a link to someone outside, stays out.
+          // couples that join two families. A child with a link to someone outside stays out; a photo makes no difference.
           // STACKS: button id -> {kids, all, fams, parents, open}; "all" also holds the kids' own families.
           // STACK_OF: person id, or the id of a button inside another stack -> button id.
           var STACK_MIN = 3,
@@ -4259,7 +4259,7 @@
               return out;
             }
             function free(id) {
-              return !line[id] && !tied[id] && !(PEOPLE[id].photos || []).length;
+              return !line[id] && !tied[id];
             }
             function group(into, p, ps) {
               var k =
@@ -4282,7 +4282,7 @@
                 household(p.id)
               )
                 group(families, p, ps);
-              else if (!linked[p.id] && !(p.photos || []).length) group(leaves, p, ps);
+              else if (!linked[p.id]) group(leaves, p, ps);
             });
             [families, leaves].forEach(function (groups) {
               Object.keys(groups).forEach(function (k) {
@@ -4573,7 +4573,7 @@
             LAYOUT_BUDGET_MS = 1200,
             // node orders known to work well for the current data (see runSeed); only a head start
             LAYOUT_FIRST = [38, 61, [94, 58728, 76226, 88359, 80186, 92321, 8205, 87652, 12188, 9920, 99683]],
-            LAYOUT_MEMO = "familyTreeLayout.v8",
+            LAYOUT_MEMO = "familyTreeLayout.v9",
             layoutCache = {};
           function hashStr(str) {
             var h = 2166136261;
