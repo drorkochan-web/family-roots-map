@@ -2350,7 +2350,7 @@
           max-width: none;
         }
       }
-      /* ---- one large view (tree, map or research), the card beside it, and the other view small under the card ---- */
+      /* ---- one large view (tree, map or research), the card beside it ---- */
       body {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto auto minmax(0, 1fr);
@@ -2436,11 +2436,8 @@
       }
       @media (min-width: 761px) {
         body.has {
-          grid-template-columns: clamp(330px, 30vw, 460px) minmax(0, 1fr);
-          grid-template-rows: auto auto minmax(0, 1fr) auto clamp(170px, 30dvh, 290px);
-        }
-        html[data-pref-text] body.has {
-          grid-template-rows: auto auto minmax(0, 1fr) auto clamp(110px, 18dvh, 200px);
+          grid-template-columns: clamp(360px, 36vw, 600px) minmax(0, 1fr);
+          grid-template-rows: auto auto minmax(0, 1fr) auto;
         }
         .has #switch {
           grid-area: 2 / 2;
@@ -2455,33 +2452,19 @@
         .has #tree,
         .has #mapbox,
         .has #research {
-          grid-area: 3 / 2 / 6 / 3;
+          grid-area: 3 / 2 / 5 / 3;
         }
         .has #side {
           grid-area: 4 / 1;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 2px 24px;
+          display: block;
+          padding: 4px 24px;
           border-top: 1px solid var(--hair);
           border-inline-end: 1px solid var(--hair);
-          font-weight: 600;
         }
         #side button {
-          min-height: 40px;
-          font-weight: 400;
+          min-height: 44px;
           text-decoration: underline;
           text-underline-offset: 4px;
-        }
-        .has[data-main="map"] #tree,
-        .has:not([data-main="map"]) #mapbox {
-          grid-area: 5 / 1;
-          visibility: visible;
-          border-inline-end: 1px solid var(--hair);
-        }
-        .has[data-main="map"] #tree :is(#key, .tools),
-        .has:not([data-main="map"]) #mapbox > :not(#map) {
-          display: none;
         }
       }
       @media (max-width: 760px) {
@@ -2833,7 +2816,7 @@
       <button type="button" data-v="research" hidden>מחקר</button>
     </nav>
     <button id="mini" type="button" hidden></button>
-    <div id="side" hidden><span></span><button type="button">הגדלה</button></div>
+    <div id="side" hidden><button type="button">להצגה על המפה</button></div>
     <main id="tree" aria-label="עץ">
       <div id="stage"><svg id="edges"></svg></div>
       <div id="key"></div>
@@ -6207,13 +6190,13 @@
               glide();
             }
           }
-          function focusTree(resized) {
+          function focusTree() {
             if (!layout) return;
             if (sel && sel.k === "p" && layout.pos[sel.id]) {
               var c = layout.pos[sel.id],
                 X = c.x * view.k + view.x,
                 Y = c.y * view.k + view.y;
-              if (!resized && view.k >= 0.7 && X > 100 && X < tree.clientWidth - 100 && Y > 30 && Y < tree.clientHeight - 70) return; // already in sight: nothing moves
+              if (view.k >= 0.7 && X > 100 && X < tree.clientWidth - 100 && Y > 30 && Y < tree.clientHeight - 70) return; // already in sight: nothing moves
               // close family fills the view, person stays inside it
               var i = sel.id,
                 ids = [i];
@@ -7620,17 +7603,14 @@
             clear();
           });
           // ---- which view is large: the tree, the map or the research; on a phone also the card ----
-          var swapped = false;
           function show(v) {
             if (v === "card" && !(phone.matches && (sel || when))) v = "tree";
-            if (v !== main && !phone.matches) swapped = true; // the tree gets another size: fit it again
             main = v;
             document.body.dataset.main = v;
             document.querySelectorAll("#switch button").forEach(function (b) {
               b.setAttribute("aria-pressed", b.dataset.v === v);
             });
-            $("side").firstElementChild.textContent = v === "map" ? "בעץ" : "על המפה";
-            $("side").lastElementChild.setAttribute("aria-label", v === "map" ? "הגדלת העץ" : "הגדלת המפה");
+            $("side").firstElementChild.textContent = v === "map" ? "להצגה בעץ" : "להצגה על המפה";
           }
           // Under the tree and the map on a phone: who is chosen, and the way to the card.
           function drawMini() {
@@ -7674,8 +7654,7 @@
             clearTimeout(rt);
             rt = setTimeout(function () {
               map.invalidateSize({ animate: false });
-              focusTree(swapped);
-              swapped = false;
+              focusTree();
               map.stop();
               focusMap(true);
             }, 120);
