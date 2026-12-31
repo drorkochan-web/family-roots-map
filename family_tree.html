@@ -2439,6 +2439,9 @@
           grid-template-columns: clamp(330px, 30vw, 460px) minmax(0, 1fr);
           grid-template-rows: auto auto minmax(0, 1fr) auto clamp(170px, 30dvh, 290px);
         }
+        html[data-pref-text] body.has {
+          grid-template-rows: auto auto minmax(0, 1fr) auto clamp(110px, 18dvh, 200px);
+        }
         .has #switch {
           grid-area: 2 / 2;
         }
