@@ -13,7 +13,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-hebrew-400-normal.woff2) format("woff2");
         unicode-range: U+0590-05FF, U+20AA, U+FB1D-FB4F;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 400;
@@ -21,7 +20,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-latin-400-normal.woff2) format("woff2");
         unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2190-21FF, U+2212;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 400;
@@ -29,7 +27,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-latin-ext-400-normal.woff2) format("woff2");
         unicode-range: U+0100-02BA, U+1E00-1E9F;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 600;
@@ -37,7 +34,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-hebrew-600-normal.woff2) format("woff2");
         unicode-range: U+0590-05FF, U+20AA, U+FB1D-FB4F;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 600;
@@ -45,7 +41,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-latin-600-normal.woff2) format("woff2");
         unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2190-21FF, U+2212;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 600;
@@ -53,7 +48,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-latin-ext-600-normal.woff2) format("woff2");
         unicode-range: U+0100-02BA, U+1E00-1E9F;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 700;
@@ -61,7 +55,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-hebrew-700-normal.woff2) format("woff2");
         unicode-range: U+0590-05FF, U+20AA, U+FB1D-FB4F;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 700;
@@ -69,7 +62,6 @@
         src: url(lib/fonts/ibm-plex-sans-hebrew-latin-700-normal.woff2) format("woff2");
         unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2190-21FF, U+2212;
       }
-
       @font-face {
         font-family: "IBM Plex Sans Hebrew";
         font-weight: 700;
@@ -102,8 +94,6 @@
         background: #fff;
         overflow: hidden;
         display: grid;
-        grid-template-columns: 316px minmax(0, 1fr) 9px minmax(0, var(--map));
-        grid-template-rows: minmax(0, 1fr);
         height: 100dvh;
       }
       button,
@@ -256,8 +246,6 @@
       }
       /* tree */
       #tree {
-        grid-column: 2;
-        grid-row: 1;
         position: relative;
         overflow: hidden;
         cursor: grab;
@@ -425,34 +413,8 @@
         vertical-align: middle;
         margin-inline-end: 7px;
       }
-      #split {
-        grid-column: 3;
-        grid-row: 1;
-        cursor: col-resize;
-        position: relative;
-        touch-action: none;
-      }
-      #split::before {
-        content: "";
-        position: absolute;
-        inset: 0 4px;
-        background: var(--hair);
-      }
-      #split::after {
-        content: "";
-        position: absolute;
-        top: 50%;
-        left: 2px;
-        height: 44px;
-        width: 5px;
-        margin-top: -22px;
-        border-radius: 3px;
-        background: #a4abb5;
-      }
       /* map */
       #mapbox {
-        grid-column: 4;
-        grid-row: 1;
         position: relative;
         min-height: 0;
       }
@@ -1000,35 +962,6 @@
         background: var(--c);
       }
       @media (max-width: 760px) {
-        body {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-rows: minmax(0, 56fr) 9px minmax(0, 44fr) var(--sheet, 152px);
-        }
-        body.open {
-          --sheet: 54dvh;
-        }
-        #tree,
-        #split,
-        #mapbox {
-          grid-column: 1;
-        }
-        #split {
-          grid-row: 2;
-          cursor: row-resize;
-        }
-        #mapbox {
-          grid-row: 3;
-        }
-        #split::before {
-          inset: 4px 0;
-        }
-        #split::after {
-          top: 2px;
-          left: 50%;
-          width: 44px;
-          height: 5px;
-          margin: 0 0 0 -22px;
-        }
         h1 {
           display: none;
         }
@@ -1054,22 +987,13 @@
         #mapbox .z {
           display: none;
         }
-        body.open #key {
-          display: none;
-        }
       }
       @media (prefers-reduced-motion: reduce) {
         * {
           transition: none !important;
         }
       }
-      body {
-        grid-template-columns: 58fr 42fr;
-        grid-template-rows: auto minmax(0, var(--t, 63fr)) 9px minmax(0, var(--m, 37fr));
-      }
       header {
-        grid-column: 1/3;
-        grid-row: 1;
         display: flex;
         align-items: center;
         gap: 36px;
@@ -1125,35 +1049,7 @@
         font-size: 14px;
         flex: none;
       }
-      #tree {
-        grid-column: 1/3;
-        grid-row: 2;
-      }
-      #split {
-        grid-column: 1/3;
-        grid-row: 3;
-        cursor: row-resize;
-      }
-      #split::before {
-        inset: 4px 0;
-      }
-      #split::after {
-        top: 2px;
-        left: 50%;
-        width: 44px;
-        height: 5px;
-        margin: 0 0 0 -22px;
-      }
-      #mapbox {
-        grid-column: 1/3;
-        grid-row: 4;
-      }
-      .has #mapbox {
-        grid-column: 2;
-      }
       #info {
-        grid-column: 1;
-        grid-row: 4;
         overflow-y: auto;
         display: none;
         min-height: 0;
@@ -1248,14 +1144,7 @@
         padding-top: 12px;
       }
       @media (max-width: 760px) {
-        body,
-        body.has {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-rows: auto minmax(0, var(--t, 60fr)) 9px minmax(0, var(--m, 40fr)) auto;
-          transition: none;
-        }
         header {
-          grid-column: 1;
           flex-wrap: wrap;
           gap: 0 16px;
           padding: 10px 16px 0;
@@ -1268,17 +1157,7 @@
         #fam button {
           min-height: 44px;
         }
-        #tree,
-        #split {
-          grid-column: 1;
-        }
-        #mapbox,
-        .has #mapbox {
-          grid-column: 1;
-          grid-row: 4;
-        }
         #info {
-          grid-row: 5;
           height: 40dvh;
           border-top: 1px solid #c6cbd2;
         }
@@ -1414,103 +1293,10 @@
       #hits button {
         border-inline-start: 4px solid color-mix(in srgb, var(--c, #fff) 75%, #fff);
       }
-      body {
-        grid-template-columns: minmax(0, var(--i, 58fr)) 9px minmax(0, var(--p, 42fr));
-        grid-template-rows: auto minmax(0, var(--t, 63fr)) 17px minmax(0, var(--m, 37fr)) auto;
-      }
-      header,
-      #tree,
-      #split {
-        grid-column: 1/4;
-      }
-      #mapbox {
-        grid-column: 1/4;
-      }
-      .has #mapbox {
-        grid-column: 3;
-      }
-      #split {
-        z-index: 6;
-      }
       #mapbox {
         isolation: isolate;
       }
-      #split::before {
-        inset: 8px 0;
-      }
-      #split::after,
-      #vsplit::after {
-        content: "";
-        position: absolute;
-        background: #fff;
-        border: 1.5px solid #a4abb5;
-        border-radius: 9px;
-        transition:
-          border-color 0.15s,
-          background 0.15s;
-      }
-      #split::after {
-        top: 0;
-        left: 50%;
-        width: 64px;
-        height: 17px;
-        margin: 0 0 0 -32px;
-        background:
-          linear-gradient(#7c858f, #7c858f) center 4px/22px 1.5px no-repeat,
-          linear-gradient(#7c858f, #7c858f) center 9px/22px 1.5px no-repeat,
-          #fff;
-      }
-      #vsplit {
-        display: none;
-        grid-column: 2;
-        grid-row: 4;
-        position: relative;
-        cursor: col-resize;
-        touch-action: none;
-        z-index: 5;
-      }
-      .has #vsplit {
-        display: block;
-      }
-      #vsplit::before {
-        content: "";
-        position: absolute;
-        inset: 0 4px;
-        background: var(--hair);
-      }
-      #vsplit::after {
-        top: 50%;
-        left: -4px;
-        width: 17px;
-        height: 56px;
-        margin-top: -28px;
-        background:
-          linear-gradient(#7c858f, #7c858f) 4px center/1.5px 22px no-repeat,
-          linear-gradient(#7c858f, #7c858f) 9px center/1.5px 22px no-repeat,
-          #fff;
-      }
-      #split:hover::after,
-      #split:focus-visible::after,
-      #vsplit:hover::after,
-      #vsplit:focus-visible::after {
-        border-color: var(--ink);
-      }
       @media (max-width: 760px) {
-        body,
-        body.has {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-rows: auto minmax(0, var(--t, 60fr)) 17px minmax(0, var(--m, 40fr)) auto auto;
-        }
-        header,
-        #tree,
-        #split,
-        #mapbox,
-        .has #mapbox {
-          grid-column: 1;
-        }
-        .has #vsplit {
-          display: none;
-        }
         #key {
           gap: 2px 14px;
           max-width: none;
@@ -1548,70 +1334,9 @@
           order: -1;
         }
         /* the map is what the year view is about, so it gets most of the height */
-        body.by-year,
-        body.by-year.has {
-          grid-template-rows: auto minmax(0, 16fr) 17px minmax(0, 84fr) auto auto;
-        }
-        .by-year #info {
-          height: 32dvh;
-        }
-        .by-year #tree .tools {
-          display: none;
-        }
         #mbar button {
           min-height: 40px;
           padding: 0 9px;
-        }
-      }
-      #credits {
-        grid-column: 1/-1;
-        grid-row: 5;
-        border-top: 1px solid var(--hair);
-        font-size: 14px;
-        background: #fff;
-      }
-      #credits details {
-        border: 0;
-        font-size: 14px;
-      }
-      #credits summary {
-        padding: 6px 20px;
-        color: var(--soft);
-      }
-      #credits summary:hover {
-        color: var(--ink);
-      }
-      #credits ul {
-        max-height: 34dvh;
-        overflow: auto;
-        margin: 0;
-        padding: 2px 20px 14px;
-        list-style: none;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 10px 32px;
-      }
-      #credits a {
-        color: inherit;
-        text-underline-offset: 4px;
-      }
-      #credits small {
-        display: block;
-        font-size: 13px;
-        color: var(--soft);
-      }
-      @media (max-width: 760px) {
-        #credits {
-          grid-row: 6;
-        }
-        #credits summary {
-          padding: 12px 16px;
-        }
-        #credits ul {
-          padding-inline: 16px;
-        }
-        .has #credits {
-          display: none;
         }
       }
       .ph {
@@ -1882,15 +1607,9 @@
         }
       }
       /* phone: the card is a sheet. Its header drags it up and down, and the tree/map handle gets a finger-sized area */
-      .grip {
-        display: none;
-      }
       @media (max-width: 760px) {
         #info {
           height: var(--s, 40dvh);
-        }
-        .by-year #info {
-          height: var(--s, 32dvh);
         }
         .ih {
           padding-top: 20px;
@@ -1898,32 +1617,6 @@
           cursor: row-resize;
           user-select: none;
           -webkit-user-select: none;
-        }
-        .grip {
-          display: block;
-          position: absolute;
-          top: 0;
-          left: 50%;
-          width: 96px;
-          height: 24px;
-          margin-left: -48px;
-        }
-        .grip::after {
-          content: "";
-          position: absolute;
-          top: 8px;
-          left: 26px;
-          width: 44px;
-          height: 5px;
-          border-radius: 3px;
-          background: #7c858f;
-        }
-        #split {
-          z-index: 1001;
-        }
-        #split::before {
-          inset: -14px 0 -4px;
-          background: linear-gradient(var(--hair), var(--hair)) 0 22px/100% 1px no-repeat;
         }
       }
       /* photos: strip on a person's card, enlarged on hover; the full gallery; one photo with numbered people */
@@ -2553,7 +2246,6 @@
           linear-gradient(to right, color-mix(in srgb, var(--c) 75%, #fff) 50%, color-mix(in srgb, var(--c2) 75%, #fff) 50%) border-box top / 100% 4px no-repeat,
           linear-gradient(to right, color-mix(in srgb, var(--c) 17%, #fff) 50%, color-mix(in srgb, var(--c2) 17%, #fff) 50%) border-box;
       }
-
       /* ---- the accessibility button and its choices (kept on <html>, remembered on this device) ---- */
       #a11y {
         position: relative;
@@ -2616,7 +2308,7 @@
         text-decoration: underline;
         text-underline-offset: 4px;
       }
-      html[data-pref-text] :is(header > :not(#a11y), #info, #credits, #a11y-box, #tip, #pv-side, #g-body) {
+      html[data-pref-text] :is(header > :not(#a11y), #info, #research, #a11y-box, #tip, #pv-side, #g-body) {
         zoom: 1.25;
       }
       html[data-pref-text] #textview {
@@ -2656,6 +2348,298 @@
           inset-inline: 16px;
           width: auto;
           max-width: none;
+        }
+      }
+      /* ---- one large view (tree, map or research), the card beside it ---- */
+      body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
+      header {
+        grid-area: 1 / 1 / 2 / -1;
+      }
+      #switch {
+        grid-area: 2 / 1;
+        justify-self: center;
+        display: flex;
+        gap: 4px;
+        margin: 10px 0;
+        padding: 4px;
+        border-radius: 10px;
+        background: var(--fill);
+      }
+      #switch button {
+        min-width: 96px;
+        min-height: 38px;
+        padding: 0 20px;
+        text-align: center;
+        border-radius: 7px;
+        color: var(--soft);
+      }
+      #switch button:hover {
+        color: var(--ink);
+      }
+      #switch button[aria-pressed="true"] {
+        background: #fff;
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: 0 1px 3px rgba(22, 25, 29, 0.22);
+      }
+      #switch [data-v="card"],
+      #switch [hidden],
+      #mini {
+        display: none;
+      }
+      #tree,
+      #mapbox,
+      #research {
+        grid-area: 3 / 1;
+        min-width: 0;
+        min-height: 0;
+      }
+      #tree,
+      #mapbox {
+        visibility: hidden;
+      }
+      [data-main="tree"] #tree,
+      [data-main="map"] #mapbox {
+        visibility: visible;
+      }
+      #mapbox {
+        isolation: isolate;
+      }
+      #side {
+        display: none;
+      }
+      /* the map's options wait behind one button */
+      #lay {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 1001;
+        min-height: 40px;
+        padding: 0 16px;
+        background: #fff;
+        border: 1px solid #c6cbd2;
+        border-radius: 8px;
+      }
+      #lay[aria-expanded="true"] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #fff;
+      }
+      #mbar {
+        top: 58px;
+      }
+      #mbar:not(.open) {
+        display: none;
+      }
+      @media (min-width: 761px) {
+        body.has {
+          grid-template-columns: clamp(360px, 36vw, 600px) minmax(0, 1fr);
+          grid-template-rows: auto auto minmax(0, 1fr) auto;
+        }
+        .has #switch {
+          grid-area: 2 / 2;
+        }
+        .has #info {
+          grid-area: 2 / 1 / 4 / 2;
+          border-inline-end: 1px solid var(--hair);
+        }
+        #info .body {
+          columns: auto;
+        }
+        .has #tree,
+        .has #mapbox,
+        .has #research {
+          grid-area: 3 / 2 / 5 / 3;
+        }
+        .has #side {
+          grid-area: 4 / 1;
+          display: block;
+          padding: 4px 24px;
+          border-top: 1px solid var(--hair);
+          border-inline-end: 1px solid var(--hair);
+        }
+        #side button {
+          min-height: 44px;
+          text-decoration: underline;
+          text-underline-offset: 4px;
+        }
+      }
+      @media (max-width: 760px) {
+        body {
+          grid-template-rows: auto minmax(0, 1fr) auto auto;
+        }
+        #tree,
+        #mapbox,
+        #research,
+        #info {
+          grid-area: 2 / 1;
+        }
+        #info,
+        .has #info {
+          display: none;
+          height: auto;
+          border: 0;
+        }
+        .has[data-main="card"] #info {
+          display: block;
+        }
+        #mini:not([hidden]) {
+          grid-area: 3 / 1;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          min-height: 56px;
+          padding: 6px 16px;
+          border-top: 4px solid color-mix(in srgb, var(--c, #aab1ba) 75%, #fff);
+          background: color-mix(in srgb, var(--c, #aab1ba) 9%, #fff);
+        }
+        #mini b {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        #mini small {
+          flex: none;
+          font-size: 14px;
+          color: var(--soft);
+        }
+        #mini span {
+          flex: none;
+          margin-inline-start: auto;
+          text-decoration: underline;
+          text-underline-offset: 4px;
+        }
+        [data-main="card"] #mini:not([hidden]),
+        [data-main="research"] #mini:not([hidden]) {
+          display: none;
+        }
+        #switch {
+          grid-area: 4 / 1;
+          justify-self: stretch;
+          margin: 0;
+          padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+          border-radius: 0;
+          border-top: 1px solid var(--hair);
+          background: #fff;
+        }
+        #switch button,
+        #switch [data-v="card"] {
+          display: block;
+          flex: 1;
+          min-width: 0;
+          min-height: 48px;
+          padding: 0 4px;
+        }
+        #switch [hidden] {
+          display: none;
+        }
+        #switch button[aria-pressed="true"] {
+          background: var(--ink);
+          color: #fff;
+          box-shadow: none;
+        }
+        #switch button:disabled {
+          opacity: 0.45;
+          cursor: default;
+        }
+        #lay {
+          top: 6px;
+          right: 6px;
+        }
+        #mbar {
+          top: 52px;
+        }
+        .has #key {
+          display: flex;
+        }
+      }
+      /* research */
+      #research {
+        display: none;
+        overflow-y: auto;
+        padding: 0 32px 40px;
+      }
+      [data-main="research"] #research {
+        display: block;
+      }
+      #research > * {
+        max-width: 1080px;
+        margin-inline: auto;
+      }
+      #research h2 {
+        margin-block: 34px 0;
+        font-size: 22px;
+      }
+      #research .ins {
+        columns: 2 330px;
+        column-gap: 44px;
+      }
+      #research article {
+        break-inside: avoid;
+        padding: 18px 0 20px;
+        border-top: 1px solid var(--hair);
+        scroll-margin-top: 12px;
+      }
+      #research h2 + .ins {
+        margin-top: 10px;
+      }
+      #research article.found {
+        background: linear-gradient(#fff3cd, #fff3cd) 0 0 / 100% 100% no-repeat;
+        box-shadow: 0 0 0 12px #fff3cd;
+      }
+      #research h3 {
+        margin: 0 0 6px;
+        font-size: 18px;
+        line-height: 1.35;
+      }
+      #research p {
+        margin: 0 0 8px;
+        max-width: 68ch;
+      }
+      #research dl {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 4px 14px;
+        margin: 10px 0 0;
+      }
+      #research dt {
+        color: var(--soft);
+      }
+      #research dd {
+        margin: 0;
+      }
+      #research .years dt {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      #research .src {
+        margin-top: 10px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      #research details ul {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        gap: 10px 32px;
+        padding: 0;
+        list-style: none;
+      }
+      #research details a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+      #research details small {
+        display: block;
+        font-size: 13px;
+        color: var(--soft);
+      }
+      @media (max-width: 760px) {
+        #research {
+          padding-inline: 16px;
         }
       }
       /* ---- the written version, for screen readers ---- */
@@ -2825,6 +2809,14 @@
       </div>
       <button id="logout" hidden title="שכח את הסיסמה במכשיר הזה">יציאה</button>
     </header>
+    <nav id="switch" aria-label="תצוגה">
+      <button type="button" data-v="tree">עץ</button>
+      <button type="button" data-v="card">כרטיס</button>
+      <button type="button" data-v="map">מפה</button>
+      <button type="button" data-v="research" hidden>מחקר</button>
+    </nav>
+    <button id="mini" type="button" hidden></button>
+    <div id="side" hidden><button type="button">להצגה על המפה</button></div>
     <main id="tree" aria-label="עץ">
       <div id="stage"><svg id="edges"></svg></div>
       <div id="key"></div>
@@ -2833,26 +2825,11 @@
         ><button class="z" id="zo" aria-label="הקטנת העץ">−</button>
       </div>
     </main>
-    <div
-      id="split"
-      role="separator"
-      aria-orientation="horizontal"
-      tabindex="0"
-      aria-label="שינוי היחס בין העץ למפה"
-      title="גרירה משנה את הגודל. לחיצה כפולה מחזירה למצב הרגיל."
-    ></div>
-    <div
-      id="vsplit"
-      role="separator"
-      aria-orientation="vertical"
-      tabindex="0"
-      aria-label="שינוי היחס בין הפרטים למפה"
-      title="גרירה משנה את הגודל. לחיצה כפולה מחזירה למצב הרגיל."
-    ></div>
     <section id="info" aria-live="polite"></section>
     <section id="mapbox" aria-label="מפה">
       <div id="map"></div>
       <div id="upd"></div>
+      <button id="lay" type="button" aria-expanded="false" aria-controls="mbar">שכבות המפה</button>
       <div id="mbar">
         <div id="views" role="group" aria-label="תצוגת המפה"></div>
         <div id="only" role="group" aria-label="סינון לפי ענף"></div>
@@ -2878,7 +2855,7 @@
         ><button class="z" id="mzo" aria-label="הקטנת המפה">−</button>
       </div>
     </section>
-    <footer id="credits" hidden></footer>
+    <section id="research" aria-label="מחקר"></section>
     <div id="tip" role="tooltip"></div>
     <div id="textview" hidden></div>
     <div id="msg" role="status">טוען…</div>
@@ -4123,6 +4100,8 @@
             only = {},
             fam = "all",
             sel = null,
+            main = "tree", // the large view: tree, map, research or, on a phone, card
+            phone = matchMedia("(max-width: 760px)"),
             when = null, // the chosen year in the "by year" view
             query = "",
             layout;
@@ -5527,30 +5506,127 @@
                   ]),
                 );
             }
+            aboutThis(p, b);
             det("מקורות", p.sources);
             det("מה עוד לבדוק", p.open_leads);
             return b;
           }
-          // The general sources of the research, at the bottom of the page. The list itself is part of the encrypted data.
-          function drawCredits(list) {
-            if (!list.length) return;
-            $("credits").append(
-              el("details", {}, [
-                el("summary", { text: "מקורות המידע" }),
+          // ---- research: what the data shows when the whole tree is looked at together ----
+          // DATA.insights: [{id, group, title, text[], people[], places[], sources[], open?, chart?: {label, rows: [[year, ids]]}}]
+          function insights() {
+            return DATA.insights || [];
+          }
+          function insightPeople(x) {
+            return x.chart
+              ? x.chart.rows.flatMap(function (r) {
+                  return r[1];
+                })
+              : x.people;
+          }
+          function insightTowns(x) {
+            return x.places.map(townOf).filter(Boolean);
+          }
+          function drawResearch() {
+            var R = $("research"),
+              groups = {},
+              src = DATA.meta.sources_list || [];
+            R.innerHTML = "";
+            insights().forEach(function (x) {
+              (groups[x.group] = groups[x.group] || []).push(x);
+            });
+            Object.keys(groups).forEach(function (g) {
+              R.append(
+                el("h2", { text: g }),
                 el(
-                  "ul",
-                  {},
-                  list.map(function (x) {
-                    var name = el("span", { text: x.name });
-                    return el("li", {}, [
-                      /^https:\/\//.test(x.url || "") ? el("a", { href: x.url, target: "_blank", rel: "noopener" }, [name]) : name,
-                      x.desc ? el("small", { text: x.desc }) : null,
+                  "div",
+                  { class: "ins" },
+                  groups[g].map(function (x) {
+                    var where = insightTowns(x),
+                      dl = el("dl");
+                    if (!x.chart) dl.append(el("dt", { text: "בעץ" }), el("dd", {}, joinN(x.people.map(lk))));
+                    if (where.length)
+                      dl.append(
+                        el("dt", { text: "במפה" }),
+                        el(
+                          "dd",
+                          {},
+                          joinN(
+                            where.map(function (t) {
+                              return tlk(t.id, t.name);
+                            }),
+                          ),
+                        ),
+                      );
+                    return el("article", { id: "ins-" + x.id }, [
+                      el("h3", { text: x.title }),
+                      ...x.text.map(function (t) {
+                        return el("p", { text: bi(t) });
+                      }),
+                      x.chart
+                        ? el(
+                            "dl",
+                            { class: "years", "aria-label": x.chart.label },
+                            x.chart.rows.flatMap(function (r) {
+                              return [el("dt", { text: String(r[0]) }), el("dd", {}, joinN(r[1].map(lk)))];
+                            }),
+                          )
+                        : null,
+                      x.open ? el("p", {}, [el("b", { text: "מה עוד לא ידוע: " }), bi(x.open)]) : null,
+                      dl,
+                      el("div", { class: "src", text: "מקורות: " + x.sources.join(", ") }),
                     ]);
                   }),
                 ),
-              ]),
-            );
-            $("credits").hidden = false;
+              );
+            });
+            // the general sources of the research, part of the encrypted data like the rest
+            if (src.length)
+              R.append(
+                el("h2", { text: "מקורות המידע" }),
+                el("details", {}, [
+                  el("summary", { text: "כל המקורות (" + src.length + ")" }),
+                  el(
+                    "ul",
+                    {},
+                    src.map(function (x) {
+                      var name = el("span", { text: x.name });
+                      return el("li", {}, [
+                        /^https:\/\//.test(x.url || "") ? el("a", { href: x.url, target: "_blank", rel: "noopener" }, [name]) : name,
+                        x.desc ? el("small", { text: x.desc }) : null,
+                      ]);
+                    }),
+                  ),
+                ]),
+              );
+            $("switch").querySelector("[data-v=research]").hidden = !R.children.length;
+          }
+          function openInsight(id) {
+            var a = $("ins-" + id);
+            show("research");
+            document.querySelectorAll("#research .found").forEach(function (n) {
+              n.classList.remove("found");
+            });
+            a.classList.add("found");
+            a.scrollIntoView({ block: "start" });
+          }
+          // On a person's card: the insights this person is part of.
+          function aboutThis(p, b) {
+            var l = insights().filter(function (x) {
+              return insightPeople(x).indexOf(p.id) >= 0;
+            });
+            if (!l.length) return;
+            b.append(el("h3", { text: "במחקר" }));
+            l.forEach(function (x) {
+              b.append(
+                el("button", {
+                  class: "doc",
+                  text: x.title,
+                  on: function () {
+                    openInsight(x.id);
+                  },
+                }),
+              );
+            });
           }
           function townBody(t) {
             var b = el("div", { class: "body" });
@@ -5625,6 +5701,7 @@
             I.innerHTML = "";
             unpeek();
             document.body.classList.toggle("has", !!sel || !!when);
+            drawMini();
             if (!sel && when) {
               var n = eventsOf(when).length;
               I.append(
@@ -5641,7 +5718,6 @@
                 ]),
                 yearBody(),
               );
-              addGrip();
               I.scrollTop = 0;
             }
             if (!sel) return;
@@ -5656,7 +5732,6 @@
               p ? personBody(p) : townBody(t),
               (p && strip(p)) || "",
             );
-            addGrip();
             I.scrollTop = 0;
           }
           // ---- tree ----
@@ -6585,7 +6660,7 @@
             var n = {},
               z = map.getSize(),
               K = $("flags"),
-              top = $("mbar").offsetTop + $("mbar").offsetHeight + 6;
+              top = Math.max($("lay").offsetTop + $("lay").offsetHeight, $("mbar").offsetTop + $("mbar").offsetHeight) + 6;
             K.style.top = top + "px";
             K.style.maxHeight = z.y - top - (z.x < 640 ? 60 : 12) + "px";
             function add(u, w) {
@@ -6750,6 +6825,7 @@
           function setWhen(y) {
             var was = when;
             when = y;
+            if (y) show("map");
             if (y && sel && sel.k === "t") {
               sel = null;
               history.replaceState(null, "", location.pathname);
@@ -7159,7 +7235,7 @@
             // Labels also keep clear of the map's own buttons.
             var frame = $("map").getBoundingClientRect();
             drawFlags(T);
-            [$("views"), $("only"), $("past"), $("flags"), $("era"), $("when"), document.querySelector("#mapbox .tools")].forEach(function (n) {
+            [$("lay"), $("views"), $("only"), $("past"), $("flags"), $("era"), $("when"), document.querySelector("#mapbox .tools")].forEach(function (n) {
               if (n.hidden) return;
               var r = n.getBoundingClientRect();
               boxes.push([r.left - frame.left, r.top - frame.top, r.right - frame.left, r.bottom - frame.top]);
@@ -7381,6 +7457,9 @@
               for (var s = STACK_OF[id]; s; s = STACK_OF[s]) STACKS[s].open = true;
               drawTree();
             }
+            // a place is shown on the map; a person stays in the view that is open
+            if (k === "t") show("map");
+            else if (main === "research") show("tree");
             sel = { k: k, id: id };
             history.replaceState(
               null,
@@ -7399,6 +7478,7 @@
           }
           function clear() {
             sel = null;
+            if (main === "card") show("tree");
             history.replaceState(null, "", location.pathname);
             syncWhen();
             drawInfo();
@@ -7445,6 +7525,7 @@
                   "data-f": f,
                   text: f === "all" ? "מפת המשפחות" : FAM[f].label,
                   on: function () {
+                    if (main !== "map" || f === "all") show("tree");
                     setFam(f);
                   },
                 }),
@@ -7455,6 +7536,7 @@
             $("famsel").append(el("option", { value: f, text: FAM[f].label }));
           });
           $("famsel").addEventListener("change", function () {
+            if (main !== "map") show("tree");
             setFam(this.value);
           });
           // tabs while there is room for all of them, otherwise a list to choose from
@@ -7520,136 +7602,52 @@
             if (!sel) setWhen(null);
             clear();
           });
-          // On a phone the card's header drags it up and down. The header is rebuilt with every card, so #info listens.
-          function addGrip() {
-            $("info")
-              .querySelector(".ih")
-              .prepend(
-                el("div", {
-                  class: "grip",
-                  role: "separator",
-                  "aria-orientation": "horizontal",
-                  "aria-label": "שינוי גובה הכרטיסייה",
-                  tabindex: "0",
-                }),
-              );
+          // ---- which view is large: the tree, the map or the research; on a phone also the card ----
+          function show(v) {
+            if (v === "card" && !(phone.matches && (sel || when))) v = "tree";
+            main = v;
+            document.body.dataset.main = v;
+            document.querySelectorAll("#switch button").forEach(function (b) {
+              b.setAttribute("aria-pressed", b.dataset.v === v);
+            });
+            $("side").firstElementChild.textContent = v === "map" ? "להצגה בעץ" : "להצגה על המפה";
           }
-          var phone = matchMedia("(max-width: 760px)");
-          function cardTo(y) {
-            var b = document.body.getBoundingClientRect();
-            setSize("card", ((b.bottom - y) / b.height) * 100);
+          // Under the tree and the map on a phone: who is chosen, and the way to the card.
+          function drawMini() {
+            var on = !!(sel || when),
+              M = $("mini"),
+              p = sel && PEOPLE[sel.id];
+            $("side").hidden = M.hidden = !on;
+            $("switch").querySelector("[data-v=card]").disabled = !on;
+            M.innerHTML = "";
+            M.removeAttribute("style");
+            if (!on) return;
+            if (p) M.style.setProperty("--c", col(p.branch));
+            M.append(
+              el("b", { text: p ? p.name_he : sel ? TOWNS[sel.id].name : String(when) }),
+              el("small", { text: p ? years(p) : "" }),
+              el("span", { text: sel ? "לכרטיס" : "לרשימה" }),
+            );
           }
-          (function () {
-            var I = $("info"),
-              from = null;
-            I.addEventListener("pointerdown", function (e) {
-              if (!phone.matches || from || e.button || e.target.closest("button") || !e.target.closest(".ih")) return;
-              from = { id: e.pointerId, d: e.clientY - I.getBoundingClientRect().top };
-              I.setPointerCapture(e.pointerId);
+          document.querySelectorAll("#switch button").forEach(function (b) {
+            b.addEventListener("click", function () {
+              show(b.dataset.v);
             });
-            I.addEventListener("pointermove", function (e) {
-              if (from && e.pointerId === from.id) cardTo(e.clientY - from.d);
-            });
-            ["pointerup", "pointercancel"].forEach(function (t) {
-              I.addEventListener(t, function (e) {
-                if (from && e.pointerId === from.id) from = null;
-              });
-            });
-            I.addEventListener("dblclick", function (e) {
-              if (phone.matches && e.target.closest(".ih") && !e.target.closest("button")) setSize("card", null);
-            });
-            I.addEventListener("keydown", function (e) {
-              var d = e.target.closest(".grip") && { ArrowUp: -30, ArrowDown: 30 }[e.key];
-              if (!d) return;
-              e.preventDefault();
-              cardTo(I.getBoundingClientRect().top + d);
-            });
-          })();
-          // Two draggable dividers (tree/map, details/map). Sizes are remembered on this device; double click resets.
-          var SIZES = {};
-          try {
-            SIZES = JSON.parse(localStorage.getItem("familyTreeSizes.v1")) || {};
-          } catch (e) {}
-          function setSize(k, v) {
-            var d = document.documentElement.style,
-              n = k === "row" ? ["--t", "--m"] : ["--i", "--p"];
-            if (k === "card") {
-              if (v == null) {
-                delete SIZES.card;
-                d.removeProperty("--s");
-              } else {
-                SIZES.card = Math.max(14, Math.min(66, v));
-                d.setProperty("--s", SIZES.card + "dvh");
-              }
-            } else if (v == null) {
-              delete SIZES[k];
-              d.removeProperty(n[0]);
-              d.removeProperty(n[1]);
-            } else {
-              v = Math.max(12, Math.min(88, v));
-              SIZES[k] = v;
-              d.setProperty(n[0], v + "fr");
-              d.setProperty(n[1], 100 - v + "fr");
-            }
-            try {
-              localStorage.setItem("familyTreeSizes.v1", JSON.stringify(SIZES));
-            } catch (e) {}
-          }
-          function divider(id, k, at, now) {
-            var s = $(id);
-            s.addEventListener("pointerdown", function (e) {
-              s.setPointerCapture(e.pointerId);
-              s.onpointermove = function (m) {
-                setSize(k, at(m));
-              };
-            });
-            ["pointerup", "pointercancel"].forEach(function (t) {
-              s.addEventListener(t, function () {
-                s.onpointermove = null;
-              });
-            });
-            s.addEventListener("dblclick", function () {
-              setSize(k, null);
-            });
-            s.addEventListener("keydown", function (e) {
-              var d = { ArrowUp: -4, ArrowDown: 4, ArrowRight: -4, ArrowLeft: 4 }[e.key];
-              if (d) {
-                e.preventDefault();
-                setSize(k, now() + d);
-              }
-            });
-          }
-          function span() {
-            var t = tree.getBoundingClientRect().top;
-            return { t: t, h: $("mapbox").getBoundingClientRect().bottom - t };
-          }
-          divider(
-            "split",
-            "row",
-            function (m) {
-              // on a phone, pulling the handle down past a small map pushes the card down with it
-              var info = $("info");
-              if (phone.matches && info.clientHeight && m.clientY + 100 > info.getBoundingClientRect().top) cardTo(m.clientY + 100);
-              var q = span();
-              return ((m.clientY - q.t) / q.h) * 100;
-            },
-            function () {
-              return (tree.clientHeight / span().h) * 100;
-            },
-          );
-          divider(
-            "vsplit",
-            "col",
-            function (m) {
-              return ((innerWidth - m.clientX) / innerWidth) * 100;
-            },
-            function () {
-              return ($("info").clientWidth / innerWidth) * 100;
-            },
-          );
-          Object.keys(SIZES).forEach(function (k) {
-            setSize(k, SIZES[k]);
           });
+          $("mini").addEventListener("click", function () {
+            show("card");
+          });
+          $("side").lastElementChild.addEventListener("click", function () {
+            show(main === "map" ? "tree" : "map");
+          });
+          $("lay").addEventListener("click", function () {
+            this.setAttribute("aria-expanded", $("mbar").classList.toggle("open"));
+            drawPins();
+          });
+          phone.addEventListener("change", function () {
+            show(main);
+          });
+          show("tree");
           var rt;
           new ResizeObserver(function () {
             if (reading) return;
@@ -7673,7 +7671,7 @@
           try {
             saved = localStorage.getItem("familyTreeFamily.v1");
           } catch (e) {}
-          drawCredits(DATA.meta.sources_list || []);
+          drawResearch();
           if (DATA.meta.last_updated) $("upd").textContent = "עודכן " + DATA.meta.last_updated.split("-").reverse().join(".");
           var h = decodeURIComponent(location.hash.slice(1)),
             q = new URLSearchParams(location.search).get("q"),
@@ -8121,9 +8119,50 @@
                 readLink("כל האנשים לפי האלף־בית", "people"),
                 readLink("כל המקומות", "places"),
                 readLink("כל התמונות, במילים", "photos"),
+                (DATA.insights || []).length ? readLink("מחקר: מה מצאנו", "research") : null,
                 readLink("מקורות המידע", "sources"),
-              ]),
+              ].filter(Boolean)),
             );
+            return out;
+          }
+          function readResearch() {
+            var out = [],
+              last;
+            insights().forEach(function (x) {
+              if (x.group !== last) out.push(el("h2", { text: (last = x.group) }));
+              out.push(el("h3", { text: x.title }));
+              x.text.forEach(function (t) {
+                out.push(el("p", { text: say(t) }));
+              });
+              if (x.chart)
+                out.push(
+                  ul(
+                    x.chart.rows.map(function (r) {
+                      return [
+                        r[0] + ": ",
+                        ...joinN(
+                          r[1].map(function (i) {
+                            return readLink(PEOPLE[i].name_he, "p", i);
+                          }),
+                        ),
+                      ];
+                    }),
+                  ),
+                );
+              else
+                out.push(
+                  el("p", {}, [
+                    "אנשים: ",
+                    ...joinN(
+                      x.people.map(function (i) {
+                        return readLink(PEOPLE[i].name_he, "p", i);
+                      }),
+                    ),
+                  ]),
+                );
+              if (x.open) out.push(el("p", { text: "מה עוד לא ידוע: " + say(x.open) }));
+              out.push(el("p", { text: "מקורות: " + x.sources.map(say).join(", ") + "." }));
+            });
             return out;
           }
           function readPeople() {
@@ -8160,6 +8199,7 @@
             if (x[1] === "up" && p) return ["כל ההורים והסבים של " + p.name_he, [ul([outline(id, true, {})])]];
             if (x[1] === "town" && TOWNS[id]) return [TOWNS[id].name, readTown(TOWNS[id])];
             if (x[1] === "branch" && BR[id]) return ["ענף " + BR[id].label.split(" – ").pop(), readBranch(id)];
+            if (x[1] === "research" && (DATA.insights || []).length) return ["מחקר: מה מצאנו", readResearch()];
             if (x[1] === "people") return ["כל האנשים", readPeople()];
             if (x[1] === "places")
               return [
