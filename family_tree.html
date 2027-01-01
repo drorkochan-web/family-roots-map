@@ -6190,13 +6190,54 @@
               glide();
             }
           }
+          // Beside an open card the tree shrinks so that most of it fits, as long as the names can still be read.
+          var besideWidth = 0;
+          function fitBeside(id) {
+            var w = tree.clientWidth,
+              h = tree.clientHeight - 74, // the key and the buttons at the bottom
+              all = Object.values(layout.pos),
+              span = function (a, half) {
+                var v = all.map(function (q) {
+                  return q[a];
+                });
+                return [Math.min.apply(null, v) - half - 16, Math.max.apply(null, v) + half + 16];
+              },
+              X = span("x", NODE_W / 2),
+              Y = span("y", NODE_H / 2 + 12);
+            view.k = Math.max(0.6, Math.min(w / (X[1] - X[0]), h / (Y[1] - Y[0]), 0.95));
+            var line = [id];
+            line.forEach(function (i) {
+              parentsOf(i).forEach(function (r) {
+                if (layout.pos[r.from] && line.indexOf(r.from) < 0) line.push(r.from);
+              });
+            });
+            var xs = line.map(function (i) {
+                return layout.pos[i].x;
+              }),
+              at = layout.pos[id].x,
+              room = (w / 2 - 90) / view.k, // the person stays in sight even when the line is wider than the view
+              mid = Math.max(at - room, Math.min(at + room, (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2));
+            // centred when it all fits, otherwise around the person and the parents above, without an empty margin
+            var place = function (size, r, at) {
+              var len = (r[1] - r[0]) * view.k;
+              if (len <= size) return (size - len) / 2 - r[0] * view.k;
+              return Math.min(-r[0] * view.k, Math.max(size - r[1] * view.k, size / 2 - at * view.k));
+            };
+            view.x = place(w, X, mid);
+            view.y = place(h, Y, layout.pos[id].y);
+            glide();
+          }
           function focusTree() {
             if (!layout) return;
+            var resized = tree.clientWidth !== besideWidth,
+              wide = innerWidth > 760;
+            besideWidth = tree.clientWidth;
             if (sel && sel.k === "p" && layout.pos[sel.id]) {
               var c = layout.pos[sel.id],
                 X = c.x * view.k + view.x,
                 Y = c.y * view.k + view.y;
-              if (view.k >= 0.7 && X > 100 && X < tree.clientWidth - 100 && Y > 30 && Y < tree.clientHeight - 70) return; // already in sight: nothing moves
+              if (!(wide && resized) && view.k >= (wide ? 0.59 : 0.7) && X > 100 && X < tree.clientWidth - 100 && Y > 30 && Y < tree.clientHeight - 70) return; // already in sight: nothing moves
+              if (wide) return fitBeside(sel.id);
               // close family fills the view, person stays inside it
               var i = sel.id,
                 ids = [i];
