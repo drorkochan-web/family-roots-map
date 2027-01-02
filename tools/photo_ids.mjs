@@ -1,7 +1,7 @@
 // The identifications saved from the site (photo_ids.enc.json). The password is read from FAMILY_TREE_PASSWORD.
 //
 //   node tools/photo_ids.mjs show                     print the saved identifications (never commit the output)
-//   node tools/photo_ids.mjs merge <in.json> <out.json>  write them into photos[].faces[] of a plaintext data file
+//   node tools/photo_ids.mjs merge <in.json> <out.json>  write them into photos[] of a plaintext data file
 //   node tools/photo_ids.mjs init                     create an empty photo_ids.enc.json (refuses if it exists)
 //
 // The page applies the file on top of family_data, so merging is only needed for exports such as GEDCOM.
@@ -43,6 +43,21 @@ if (mode === "init") {
         Object.assign(f, e);
         n++;
       }
+    for (const p of d.photos || []) {
+      const e = (ids.photos || {})[p.no];
+      if (!e) continue;
+      if (e.when) {
+        p.date = e.when;
+        const y = /\d{4}/.exec(e.when);
+        if (y) p.year = +y[0];
+        else delete p.year;
+      }
+      if (e.where && e.where !== p.place) {
+        p.place = e.where;
+        delete p.town;
+      }
+      n++;
+    }
     writeFileSync(dst, JSON.stringify(d, null, 2));
     console.log("identifications merged:", n);
   }
