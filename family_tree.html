@@ -2026,6 +2026,10 @@
         font-weight: 600;
         margin-bottom: 6px;
       }
+      .tell input + label:not(.ck),
+      .tell section + label {
+        margin-top: 12px;
+      }
       .tell input {
         width: 100%;
         height: 46px;
@@ -3012,7 +3016,8 @@
           }),
         ]); // starts while the password is typed
         // ---------- Who is in the photos: identifications saved from the page itself ----------
-        // IDS_URL is a small encrypted file { faces: { "<photo no>": { "<face number>": entry } } }, kept apart from the
+        // IDS_URL is a small encrypted file { faces: { "<photo no>": { "<face number>": entry } }, photos: { "<photo no>":
+        // { when, where } } } (photos = an estimated year and a place, free text; optional), kept apart from the
         // family data so that a data update never overwrites it. entry = { id } | { name } (not in the tree) |
         // { guess } | { skip: true } (nobody needs to be identified). An entry replaces what faces[] says.
         // Saving goes through the GitHub API with an access code kept only in the owner's own browser.
@@ -3069,15 +3074,27 @@
               return decryptWith(KEY, env);
             });
         }
-        // Reads the current file, changes one face, writes it back. If another save came in between, tries once more.
-        function saveId(no, face, entry, again) {
+        // Reads the current file, changes one entry, writes it back. If another save came in between, tries once more.
+        function saveId(no, face, entry) {
+          return changeIds(function (ids) {
+            var ph = (ids.faces[no] = ids.faces[no] || {});
+            if (entry) ph[face] = entry;
+            else delete ph[face];
+            if (!Object.keys(ph).length) delete ids.faces[no];
+          });
+        }
+        function saveDetails(no, entry) {
+          return changeIds(function (ids) {
+            ids.photos = ids.photos || {};
+            if (entry) ids.photos[no] = entry;
+            else delete ids.photos[no];
+          });
+        }
+        function changeIds(change, again) {
           return idsApi().then(function (f) {
             return decryptWith(KEY, JSON.parse(atob(f.content.replace(/\s/g, ""))))
               .then(function (ids) {
-                var ph = (ids.faces[no] = ids.faces[no] || {});
-                if (entry) ph[face] = entry;
-                else delete ph[face];
-                if (!Object.keys(ph).length) delete ids.faces[no];
+                change(ids);
                 var iv = crypto.getRandomValues(new Uint8Array(12));
                 return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, KEY, new TextEncoder().encode(JSON.stringify(ids))).then(function (ct) {
                   return JSON.stringify({ v: 1, iv: b64(iv), ct: b64(new Uint8Array(ct)) }) + "\n";
@@ -3090,7 +3107,7 @@
                 });
               })
               .catch(function (e) {
-                if (e.status === 409 && !again) return saveId(no, face, entry, true);
+                if (e.status === 409 && !again) return changeIds(change, true);
                 throw e;
               });
           });
@@ -3104,6 +3121,17 @@
             else delete f[k];
           });
         }
+        // What was saved about the photo itself goes on top of its date and place; an empty field keeps the original.
+        function setDetails(s, entry) {
+          if (!s.was) s.was = { date: s.date, year: s.year, place: s.place, town: s.town };
+          var v = entry || {},
+            y = /\d{4}/.exec(v.when || "");
+          s.details = entry || null;
+          s.date = v.when || s.was.date;
+          s.year = v.when ? (y ? +y[0] : undefined) : s.was.year;
+          s.place = v.where || s.was.place;
+          s.town = v.where && v.where !== s.was.place ? undefined : s.was.town;
+        }
         function init(data) {
           var ids =
             KEY && data.photos
@@ -3111,6 +3139,7 @@
                   .then(function (x) {
                     data.photos.forEach(function (s) {
                       var ph = x.faces[s.no] || {};
+                      if (x.photos && x.photos[s.no]) setDetails(s, x.photos[s.no]);
                       s.faces.forEach(function (f, i) {
                         if (ph[i + 1]) setFace(f, ph[i + 1]);
                       });
@@ -3587,8 +3616,10 @@
               rows.forEach(function (m, j) {
                 m.classList.toggle("on", i === j);
               });
-              if (form) form.hidden = i < 0 || !(change || unnamed(s.faces[i]));
-              if (form && !form.hidden) {
+              var open = i >= 0 && (change || unnamed(s.faces[i]));
+              // The relatives' form stays open for the year and the place; only the name waits for a number.
+              if (form) (form.who || form).hidden = !open;
+              if (form && open) {
                 form.sync();
                 form.scrollIntoView({ block: "nearest" });
               }
@@ -3701,13 +3732,16 @@
               form = ownerForm(s, function () {
                 return chosen;
               });
-              side.querySelector("h3").before(form);
+              side.querySelector("h3").before(form, detailsForm(s));
               choose(s.faces.length === 1 && ask ? 0 : -1);
               if (s.faces.length > 1 && ask && !done) form.before(el("p", { class: "alt", text: "לחצו על מספר בתמונה כדי לשמור מי זה." }));
             } else if (ask) {
               // The answer goes out as a message the relative sends; the page itself stores nothing.
               var inp = el("input", { id: "tellname", type: "text", autocomplete: "off", placeholder: "שם, או כל פרט שזכור לכם" }),
                 lab = el("label", { for: "tellname" }),
+                when = el("input", { id: "tellwhen", type: "text", autocomplete: "off", placeholder: "למשל: בערך 1938" }),
+                where = el("input", { id: "tellwhere", type: "text", autocomplete: "off", placeholder: "עיר, יישוב או ארץ" }),
+                who = el("section", {}, [lab, inp]),
                 wa = el("a", { target: "_blank", rel: "noopener", text: "שליחה בוואטסאפ" }),
                 cp = el("button", {
                   type: "button",
@@ -3724,15 +3758,33 @@
                   },
                 });
               var text = function () {
-                return "תמונה " + s.no + " (" + s.title + "), אדם " + (chosen + 1) + ": " + inp.value.trim();
+                return [
+                  "תמונה " + s.no + " (" + s.title + ")",
+                  chosen >= 0 && inp.value.trim() ? "אדם " + (chosen + 1) + ": " + inp.value.trim() : "",
+                  when.value.trim() ? "שנה משוערת: " + when.value.trim() : "",
+                  where.value.trim() ? "מקום: " + where.value.trim() : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ");
               };
-              form = el("div", { class: "tell" }, [lab, inp, el("div", {}, [wa, cp])]);
+              form = el("div", { class: "tell" }, [
+                who,
+                el("label", { for: "tellwhen", text: "מתי זה צולם? (גם שנה משוערת)" }),
+                when,
+                el("label", { for: "tellwhere", text: "איפה זה צולם?" }),
+                where,
+                el("div", {}, [wa, cp]),
+              ]);
+              form.who = who;
               form.sync = function () {
                 lab.textContent = "מי זה מספר " + (chosen + 1) + "?";
                 cp.textContent = "העתקת ההודעה";
                 wa.href = "https://wa.me/?text=" + encodeURIComponent(text());
               };
-              inp.addEventListener("input", form.sync);
+              [inp, when, where].forEach(function (x) {
+                x.addEventListener("input", form.sync);
+              });
+              form.sync();
               // Above the list, so it stays in sight when a photo has many people.
               side.querySelector("h3").before(form);
               choose(s.faces.length === 1 ? 0 : -1);
@@ -3746,6 +3798,47 @@
               : e.status === 403 || e.status === 404
                 ? "לקוד הגישה אין הרשאה לשמור באתר הזה."
                 : "השמירה לא הצליחה. בדקו את החיבור לאינטרנט ונסו שוב.";
+          }
+          function detailsForm(s) {
+            var d = s.details || {},
+              when = el("input", { id: "ownwhen", type: "text", autocomplete: "off", placeholder: s.was ? s.was.date || "למשל: בערך 1938" : s.date || "למשל: בערך 1938" }),
+              where = el("input", { id: "ownwhere", type: "text", autocomplete: "off", placeholder: (s.was ? s.was.place : s.place) || "עיר, יישוב או ארץ" }),
+              msg = el("p", { role: "alert" }),
+              btn = el("button", {
+                type: "button",
+                text: "שמירת השנה והמקום",
+                on: function () {
+                  var e = {};
+                  if (when.value.trim()) e.when = when.value.trim();
+                  if (where.value.trim()) e.where = where.value.trim();
+                  if (!e.when && !e.where) e = null;
+                  btn.disabled = true;
+                  msg.textContent = "שומר…";
+                  saveDetails(s.no, e).then(
+                    function () {
+                      setDetails(s, e);
+                      pvSaved = true;
+                      drawInfo();
+                      if ($("pv").classList.contains("open") && pvList[pvAt] === s)
+                        drawShot(el("div", { class: "saved", role: "status" }, [el("span", { text: "השנה והמקום נשמרו. אצל כולם זה יופיע בעוד כדקה." })]));
+                    },
+                    function (x) {
+                      btn.disabled = false;
+                      msg.textContent = saveError(x);
+                    },
+                  );
+                },
+              });
+            when.value = d.when || "";
+            where.value = d.where || "";
+            return el("div", { class: "tell own" }, [
+              el("label", { for: "ownwhen", text: "מתי זה צולם? (גם שנה משוערת)" }),
+              when,
+              el("label", { for: "ownwhere", text: "איפה זה צולם?" }),
+              where,
+              msg,
+              el("div", {}, [btn]),
+            ]);
           }
           function ownerForm(s, chosen) {
             var inp = el("input", { id: "tellname", type: "text", autocomplete: "off", placeholder: "חיפוש שם בעץ, או שם אחר" }),
